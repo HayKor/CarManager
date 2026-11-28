@@ -1,6 +1,7 @@
 package ru.haykor.carmanager.feature.main.ui
 
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -53,7 +54,11 @@ fun MainScreen(component: MainComponent, modifier: Modifier = Modifier) {
                     pageContent = pageContent
                 )
             }, // no swipe but no manual state management. Win-win
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier
+                .padding(innerPadding)
+                // Tab screens have their own Scaffold; consume the outer insets so they don't
+                // re-apply navigation bar padding above the bottom bar.
+                .consumeWindowInsets(innerPadding)
         ) { _, child ->
             when (child) {
                 is MainComponent.Child.Garage -> {

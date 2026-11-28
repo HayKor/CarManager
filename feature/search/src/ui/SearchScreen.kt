@@ -218,7 +218,7 @@ private fun SearchBody(
                 .fillMaxSize()
                 .padding(horizontal = 16.dp)
                 .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
-            contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp)
+            contentPadding = PaddingValues(top = 8.dp)
         ) {
             groups.forEachIndexed { groupIndex, group ->
                 if (groupIndex > 0) {
