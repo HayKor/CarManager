@@ -2,13 +2,17 @@ package ru.haykor.carmanager.feature.search.ui
 
 import android.widget.Toast
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,6 +27,8 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import ru.haykor.carmanager.*
+import ru.haykor.carmanager.core.designsystem.CmDateRangePickerDialog
+import ru.haykor.carmanager.core.designsystem.CmFilterChip
 import ru.haykor.carmanager.core.designsystem.CmSegmentedGap
 import ru.haykor.carmanager.core.designsystem.cmAnimateItem
 import ru.haykor.carmanager.core.designsystem.cmSegmentShape
@@ -34,10 +40,7 @@ import ru.haykor.carmanager.core.domain.model.*
 import ru.haykor.carmanager.core.presentation.coroutines.ObserveAsEvents
 import ru.haykor.carmanager.core.ui.*
 import ru.haykor.carmanager.core.ui.theme.AppTheme
-import ru.haykor.carmanager.feature.search.component.SearchComponent
-import ru.haykor.carmanager.feature.search.component.SearchEvent
-import ru.haykor.carmanager.feature.search.component.SearchIntent
-import ru.haykor.carmanager.feature.search.component.SearchState
+import ru.haykor.carmanager.feature.search.component.*
 import ru.haykor.carmanager.feature.search.component.SearchState.Content
 
 // region composables
@@ -85,34 +88,123 @@ internal fun SearchContent(state: SearchState, onIntent: (SearchIntent) -> Unit,
         },
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
     ) { padding ->
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            when (val content = state.content) {
-                Content.Loading -> Unit
+            ActiveFiltersRow(state = state, onIntent = onIntent)
 
-                is Content.Results -> SearchBody(
-                    query = state.query,
-                    groups = content.groups,
-                    onIntent = onIntent
-                )
+            Box(modifier = Modifier.weight(1f)) {
+                when (val content = state.content) {
+                    Content.Loading -> Unit
+
+                    is Content.Results -> SearchBody(
+                        query = state.query,
+                        filters = state.filters,
+                        groups = content.groups,
+                        onIntent = onIntent
+                    )
+                }
             }
+        }
+    }
+
+    if (state.isFilterSheetVisible) {
+        FilterSheet(state = state, onIntent = onIntent)
+    }
+}
+
+@Composable
+private fun ActiveFiltersRow(state: SearchState, onIntent: (SearchIntent) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CmFilterChip(
+            selected = state.activeFilterCount > 0,
+            onClick = { onIntent(SearchIntent.OpenFilters) },
+            leadingIcon = {
+                Icon(
+                    painter = painterResource(Res.drawable.tune),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+            },
+            label = { Text(stringResource(Res.string.search_filters_count, state.activeFilterCount)) }
+        )
+
+        state.filters.carIds.forEach { id ->
+            val car = state.cars.firstOrNull { it.id == id } ?: return@forEach
+            ActiveFilterChip(
+                text = car.title,
+                onClick = { onIntent(SearchIntent.RemoveCarFilter(id)) }
+            )
+        }
+
+        state.filters.categories.forEach { id ->
+            val category = state.categories.firstOrNull { it.id == id } ?: return@forEach
+            ActiveFilterChip(
+                text = category.name,
+                onClick = { onIntent(SearchIntent.RemoveCategoryFilter(id)) }
+            )
+        }
+
+        state.filters.period?.let { period ->
+            ActiveFilterChip(
+                text = stringResource(
+                    Res.string.search_filters_period_range,
+                    formatDate(period.from),
+                    formatDate(period.to)
+                ),
+                onClick = { onIntent(SearchIntent.RemovePeriodFilter) }
+            )
         }
     }
 }
 
 @Composable
+private fun ActiveFilterChip(text: String, onClick: () -> Unit) {
+    CmFilterChip(
+        selected = true,
+        onClick = onClick,
+        label = {
+            Text(
+                text = text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        trailingIcon = {
+            Icon(
+                painter = painterResource(Res.drawable.close),
+                contentDescription = stringResource(Res.string.search_filters_remove),
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    )
+}
+
+@Composable
 private fun SearchBody(
     query: String,
+    filters: SearchFilters,
     groups: List<CarSearchResult>,
     onIntent: (SearchIntent) -> Unit,
     modifier: Modifier = Modifier
 ) {
     when {
-        groups.isEmpty() && query.isBlank() -> SearchEmpty(
+        groups.isEmpty() && query.isBlank() && filters.isEmpty -> SearchEmpty(
             text = stringResource(Res.string.search_empty_history),
+            modifier = modifier
+        )
+
+        groups.isEmpty() && query.isBlank() -> SearchEmpty(
+            text = stringResource(Res.string.search_empty_on_filters),
             modifier = modifier
         )
 
@@ -160,6 +252,212 @@ private fun SearchBody(
                             .cmAnimateItem()
                     )
                 }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun FilterSheet(state: SearchState, onIntent: (SearchIntent) -> Unit) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var carQuery by rememberSaveable { mutableStateOf("") }
+    var showRangePicker by rememberSaveable { mutableStateOf(false) }
+    val filteredCars = remember(state.cars, carQuery) {
+        if (carQuery.isBlank()) {
+            state.cars
+        } else {
+            state.cars.filter { car ->
+                car.title.contains(carQuery, ignoreCase = true) ||
+                    car.plate.orEmpty().contains(carQuery, ignoreCase = true)
+            }
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = { onIntent(SearchIntent.DismissFilters) },
+        sheetState = sheetState
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item {
+                Text(
+                    text = stringResource(Res.string.search_filters),
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+
+            item {
+                SearchBar(
+                    query = carQuery,
+                    onQueryChange = { carQuery = it },
+                    onClearQuery = { carQuery = "" },
+                    placeholder = stringResource(Res.string.search_filters_car_search_hint)
+                )
+            }
+
+            if (filteredCars.isEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(Res.string.search_filters_no_cars),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                items(filteredCars, key = { it.id.value }) { car ->
+                    CarFilterRow(
+                        car = car,
+                        checked = car.id in state.draftFilters.carIds,
+                        onCheckedChange = {
+                            val carIds = if (car.id in state.draftFilters.carIds) {
+                                state.draftFilters.carIds - car.id
+                            } else {
+                                state.draftFilters.carIds + car.id
+                            }
+                            onIntent(SearchIntent.SetCars(carIds))
+                        }
+                    )
+                }
+            }
+
+            item {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                Text(
+                    text = stringResource(Res.string.search_filters_categories),
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+
+            item {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.categories.forEach { category ->
+                        val selected = category.id in state.draftFilters.categories
+                        CmFilterChip(
+                            selected = selected,
+                            onClick = { onIntent(SearchIntent.ToggleCategory(category.id)) },
+                            label = { Text(category.name) },
+                            leadingIcon = if (selected) {
+                                {
+                                    Icon(
+                                        painter = painterResource(Res.drawable.check),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            } else {
+                                null
+                            }
+                        )
+                    }
+                }
+            }
+
+            item {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                Text(
+                    text = stringResource(Res.string.search_filters_period),
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+
+            item {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CmFilterChip(
+                        selected = state.draftPeriodPreset == PeriodPreset.Last30Days,
+                        onClick = { onIntent(SearchIntent.SetPeriod(PeriodPreset.Last30Days)) },
+                        label = { Text(stringResource(Res.string.search_filters_last_30_days)) }
+                    )
+                    CmFilterChip(
+                        selected = state.draftPeriodPreset == PeriodPreset.LastYear,
+                        onClick = { onIntent(SearchIntent.SetPeriod(PeriodPreset.LastYear)) },
+                        label = { Text(stringResource(Res.string.search_filters_last_year)) }
+                    )
+                    CmFilterChip(
+                        selected = state.draftPeriodPreset == PeriodPreset.AllTime,
+                        onClick = { onIntent(SearchIntent.SetPeriod(PeriodPreset.AllTime)) },
+                        label = { Text(stringResource(Res.string.search_filters_all_time)) }
+                    )
+                    CmFilterChip(
+                        selected = state.draftPeriodPreset is PeriodPreset.Custom,
+                        onClick = { showRangePicker = true },
+                        label = {
+                            val period = state.draftFilters.period
+                            Text(
+                                if (period == null) {
+                                    stringResource(Res.string.search_filters_custom_range)
+                                } else {
+                                    stringResource(
+                                        Res.string.search_filters_period_range,
+                                        formatDate(period.from),
+                                        formatDate(period.to)
+                                    )
+                                }
+                            )
+                        }
+                    )
+                }
+            }
+
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)
+                ) {
+                    TextButton(onClick = { onIntent(SearchIntent.ResetDraftFilters) }) {
+                        Text(stringResource(Res.string.search_filters_reset))
+                    }
+                    Button(onClick = { onIntent(SearchIntent.ApplyFilters) }) {
+                        Text(stringResource(Res.string.search_filters_apply))
+                    }
+                }
+            }
+        }
+    }
+
+    if (showRangePicker) {
+        CmDateRangePickerDialog(
+            initialStartMillis = state.draftFilters.period?.from,
+            initialEndMillis = state.draftFilters.period?.to,
+            confirmLabel = stringResource(Res.string.confirm),
+            dismissLabel = stringResource(Res.string.cancel),
+            onConfirm = { from, to ->
+                onIntent(SearchIntent.SetPeriod(PeriodPreset.Custom(from, to)))
+                showRangePicker = false
+            },
+            onDismiss = { showRangePicker = false }
+        )
+    }
+}
+
+@Composable
+private fun CarFilterRow(car: Car, checked: Boolean, onCheckedChange: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onCheckedChange)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(checked = checked, onCheckedChange = { onCheckedChange() })
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = car.title,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            car.plate?.takeIf { it.isNotBlank() }?.let { plate ->
+                Text(
+                    text = plate,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -226,6 +524,7 @@ private fun SearchEmpty(text: String, modifier: Modifier = Modifier) {
         )
     }
 }
+
 // endregion
 
 // region preview
@@ -286,7 +585,13 @@ private val previewResults = Content.Results(
 @Composable
 private fun SearchContentPreview() = AppTheme {
     SearchContent(
-        state = SearchState(query = "oil", content = previewResults),
+        state = SearchState(
+            query = "oil",
+            filters = SearchFilters(carIds = setOf(previewCar.id)),
+            cars = listOf(previewCar),
+            categories = listOf(previewRecord.category, previewRecordOther.category),
+            content = previewResults
+        ),
         onIntent = {}
     )
 }
