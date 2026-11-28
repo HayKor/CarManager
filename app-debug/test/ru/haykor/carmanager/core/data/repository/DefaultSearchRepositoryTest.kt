@@ -18,6 +18,8 @@ import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.error.DataError
 import ru.haykor.carmanager.core.domain.model.CarSearchResult
+import ru.haykor.carmanager.core.domain.model.DateRange
+import ru.haykor.carmanager.core.domain.model.SearchFilters
 import ru.haykor.carmanager.core.result.DataResult
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -77,6 +79,29 @@ class DefaultSearchRepositoryTest {
         assertEquals(listOf(civic.id), groups.map { it.car.id })
         assertEquals(listOf(oilChange.id), groups.single().records.map { it.record.id })
         assertEquals("Maintenance", groups.single().records.single().category.name)
+    }
+
+    @Test
+    fun filtersArePassedToTheFilteredQuery() = runBlocking {
+        val camry = car(brand = "Toyota", model = "Camry")
+        val civic = car(brand = "Honda", model = "Civic")
+        database.carDao().insert(camry)
+        database.carDao().insert(civic)
+        record(camry.id, note = "inside", date = 20)
+        record(camry.id, note = "outside", date = 40)
+        record(civic.id, note = "inside", date = 20)
+
+        val groups = repository.search(
+            emptyList(),
+            SearchFilters(
+                carIds = setOf(camry.id),
+                categories = setOf(categoryId),
+                period = DateRange(from = 15, to = 25)
+            )
+        ).first().requireSuccess()
+
+        assertEquals(listOf(camry.id), groups.map { it.car.id })
+        assertEquals(listOf("inside"), groups.single().records.map { it.record.note })
     }
 
     @Test

@@ -8,7 +8,6 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +19,11 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.ServiceRecordId
@@ -33,6 +37,7 @@ import ru.haykor.carmanager.core.result.DataResult
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
 
 class DefaultSearchComponent(
     componentContext: ComponentContext,
@@ -135,12 +140,13 @@ class DefaultSearchComponent(
         SearchIntent.ClearFilters -> applyFilters(SearchFilters())
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeQuery() {
         combine(
-            queryFlow.debounce(300.milliseconds),
+            queryFlow,
             filtersFlow
         ) { query, filters -> query to filters }
+            .debounce(300.milliseconds)
             .distinctUntilChanged()
             .flatMapLatest { (query, filters) -> searchCarsRecords(query, filters) }
             .onEach { result ->
@@ -171,13 +177,41 @@ class DefaultSearchComponent(
     }
 
     private fun PeriodPreset.toDateRange(): DateRange? {
-        val now = clock.now().toEpochMilliseconds()
+        val today = clock.now().toEpochMilliseconds()
         return when (this) {
-            PeriodPreset.Last30Days -> DateRange(from = now - 30.days.inWholeMilliseconds, to = now)
-            PeriodPreset.LastYear -> DateRange(from = now - 365.days.inWholeMilliseconds, to = now)
+            PeriodPreset.Last30Days -> DateRange(
+                from = (today - 29.days.inWholeMilliseconds).startOfLocalDay(),
+                to = today.endOfLocalDay()
+            )
+
+            PeriodPreset.LastYear -> DateRange(
+                from = (today - 364.days.inWholeMilliseconds).startOfLocalDay(),
+                to = today.endOfLocalDay()
+            )
+
             PeriodPreset.AllTime -> null
+
             is PeriodPreset.Custom -> DateRange(from = from, to = to)
         }
+    }
+
+    private fun Long.startOfLocalDay(): Long {
+        val timeZone = TimeZone.currentSystemDefault()
+        return Instant.fromEpochMilliseconds(this)
+            .toLocalDateTime(timeZone)
+            .date
+            .atStartOfDayIn(timeZone)
+            .toEpochMilliseconds()
+    }
+
+    private fun Long.endOfLocalDay(): Long {
+        val timeZone = TimeZone.currentSystemDefault()
+        val date = Instant.fromEpochMilliseconds(this)
+            .toLocalDateTime(timeZone)
+            .date
+        return date.plus(1, DateTimeUnit.DAY)
+            .atStartOfDayIn(timeZone)
+            .toEpochMilliseconds() - 1
     }
 
     private fun reduce(mutation: SearchMutation) {

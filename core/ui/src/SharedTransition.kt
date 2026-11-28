@@ -34,7 +34,7 @@ fun Modifier.sharedBounds(key: Any): Modifier {
 }
 
 @Composable
-fun Modifier.aboveSharedElements(zIndex: Float = 1f): Modifier {
+fun Modifier.aboveSharedElements(zIndex: Float = CmZIndex.SHARED): Modifier {
     val sts = LocalSharedTransitionScope.current ?: return this
     return with(sts) {
         renderInSharedTransitionScopeOverlay(zIndexInOverlay = zIndex)

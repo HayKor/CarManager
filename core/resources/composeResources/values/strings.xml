@@ -31,7 +31,6 @@
     <string name="search_filters_count">Filters (%1$d)</string>
     <string name="search_filters_apply">Apply</string>
     <string name="search_filters_reset">Reset</string>
-    <string name="search_filters_cars">Cars</string>
     <string name="search_filters_categories">Categories</string>
     <string name="search_filters_period">Period</string>
     <string name="search_filters_car_search_hint">Search cars</string>

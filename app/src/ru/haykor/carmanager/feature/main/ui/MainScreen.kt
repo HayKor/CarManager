@@ -17,6 +17,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import ru.haykor.carmanager.Res
+import ru.haykor.carmanager.core.ui.CmZIndex
 import ru.haykor.carmanager.core.ui.aboveSharedElements
 import ru.haykor.carmanager.core.ui.transitionAnimation
 import ru.haykor.carmanager.feature.garage.ui.GarageScreen
@@ -95,7 +96,7 @@ internal val topLevelDestinations: List<TopLevelDestination>
 @Composable
 internal fun AppBottomBar(selected: MainTab, onClick: (MainTab) -> Unit, modifier: Modifier = Modifier) {
     NavigationBar(
-        modifier = modifier.aboveSharedElements(2f).transitionAnimation() // TODO: make `2f` a constant
+        modifier = modifier.aboveSharedElements(CmZIndex.NAVIGATION_BAR).transitionAnimation()
     ) {
         topLevelDestinations.forEach { destination ->
             NavigationBarItem(

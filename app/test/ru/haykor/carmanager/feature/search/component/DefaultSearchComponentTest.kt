@@ -12,6 +12,12 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -34,7 +40,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DefaultSearchComponentTest {
@@ -139,14 +145,21 @@ class DefaultSearchComponentTest {
         assertEquals(SearchFilters(), component.state.value.filters)
         assertTrue(component.state.value.isFilterSheetVisible)
 
-        val now = clock.now().toEpochMilliseconds()
+        val timeZone = TimeZone.currentSystemDefault()
+        val today = Instant.fromEpochMilliseconds(clock.now().toEpochMilliseconds())
+            .toLocalDateTime(timeZone)
+            .date
         val expected = SearchFilters(
             carIds = setOf(carId),
             categories = setOf(categoryId),
-            period = DateRange(from = now - 30.days.inWholeMilliseconds, to = now)
+            period = DateRange(
+                from = today.minus(29, DateTimeUnit.DAY).atStartOfDayIn(timeZone).toEpochMilliseconds(),
+                to = today.plus(1, DateTimeUnit.DAY).atStartOfDayIn(timeZone).toEpochMilliseconds() - 1
+            )
         )
 
         component.accept(SearchIntent.ApplyFilters)
+        advanceTimeBy(301)
         runCurrent()
 
         assertEquals(expected, component.state.value.filters)
@@ -165,6 +178,7 @@ class DefaultSearchComponentTest {
         component.accept(SearchIntent.OpenFilters)
         component.accept(SearchIntent.ToggleCategory(categoryId))
         component.accept(SearchIntent.ApplyFilters)
+        advanceTimeBy(301)
         runCurrent()
 
         component.accept(SearchIntent.OpenFilters)
@@ -177,7 +191,7 @@ class DefaultSearchComponentTest {
     }
 
     @Test
-    fun `removing chip filter searches immediately`() = runTest(dispatcher) {
+    fun `removing chip filter searches`() = runTest(dispatcher) {
         val component = createComponent()
         advanceTimeBy(301)
         runCurrent()
@@ -186,13 +200,37 @@ class DefaultSearchComponentTest {
         component.accept(SearchIntent.OpenFilters)
         component.accept(SearchIntent.ToggleCategory(categoryId))
         component.accept(SearchIntent.ApplyFilters)
+        advanceTimeBy(301)
         runCurrent()
 
         component.accept(SearchIntent.RemoveCategoryFilter(categoryId))
+        advanceTimeBy(301)
         runCurrent()
 
         assertTrue(component.state.value.filters.isEmpty)
         assertTrue(repository.searches.last().filters.isEmpty)
+    }
+
+    @Test
+    fun `apply during query debounce searches once with the latest query and filters`() = runTest(dispatcher) {
+        val component = createComponent()
+        advanceTimeBy(301)
+        runCurrent()
+        val categoryId = ServiceCategoryId("category")
+
+        component.accept(SearchIntent.QueryChanged("Cam"))
+        advanceTimeBy(150)
+        runCurrent()
+
+        component.accept(SearchIntent.OpenFilters)
+        component.accept(SearchIntent.ToggleCategory(categoryId))
+        component.accept(SearchIntent.ApplyFilters)
+        advanceTimeBy(301)
+        runCurrent()
+
+        assertEquals(2, repository.searches.size)
+        assertEquals(listOf("Cam"), repository.searches.last().words)
+        assertEquals(setOf(categoryId), repository.searches.last().filters.categories)
     }
 
     @Test

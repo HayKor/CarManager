@@ -63,7 +63,6 @@ sealed interface SearchEvent {
 }
 
 sealed interface SearchMutation {
-    data object LoadingStarted : SearchMutation
     data class ResultsLoaded(val groups: List<CarSearchResult>) : SearchMutation
     data class QueryChanged(val query: String) : SearchMutation
     data object LoadFailed : SearchMutation
@@ -79,10 +78,6 @@ object SearchReducer {
     fun reduce(state: SearchState, mutation: SearchMutation): SearchState = when (mutation) {
         is SearchMutation.ResultsLoaded -> {
             state.copy(content = Content.Results(mutation.groups))
-        }
-
-        SearchMutation.LoadingStarted -> {
-            state.copy(content = Content.Loading)
         }
 
         is SearchMutation.QueryChanged -> {

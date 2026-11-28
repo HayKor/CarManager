@@ -220,6 +220,18 @@ class CarDaoSearchRecordsTest {
     }
 
     @Test
+    fun tokenMatchedOnlyByRecordOutsidePeriodExcludesCar() = runBlocking {
+        val camry = car(brand = "Toyota", model = "Camry")
+        dao.insert(camry)
+        record(camry.id, note = "масло", date = 10)
+        record(camry.id, note = "oil", date = 20)
+
+        val rows = search("мас*", from = 15, to = 25).first()
+
+        assertTrue(rows.isEmpty())
+    }
+
+    @Test
     fun carFilterOnlyKeepsCarsWithoutRecords() = runBlocking {
         val camry = car(brand = "Toyota", model = "Camry")
         val civic = car(brand = "Honda", model = "Civic")

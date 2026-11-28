@@ -16,7 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -295,8 +294,8 @@ private sealed interface SearchBodyState {
 @Composable
 private fun FilterSheet(state: SearchState, onIntent: (SearchIntent) -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var carQuery by rememberSaveable { mutableStateOf("") }
-    var showRangePicker by rememberSaveable { mutableStateOf(false) }
+    var carQuery by remember { mutableStateOf("") }
+    var showRangePicker by remember { mutableStateOf(false) }
     val filteredCars = remember(state.cars, carQuery) {
         if (carQuery.isBlank()) {
             state.cars
@@ -442,7 +441,12 @@ private fun FilterSheet(state: SearchState, onIntent: (SearchIntent) -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)
                 ) {
-                    TextButton(onClick = { onIntent(SearchIntent.ResetDraftFilters) }) {
+                    TextButton(
+                        onClick = {
+                            carQuery = ""
+                            onIntent(SearchIntent.ResetDraftFilters)
+                        }
+                    ) {
                         Text(stringResource(Res.string.search_filters_reset))
                     }
                     Button(onClick = { onIntent(SearchIntent.ApplyFilters) }) {
