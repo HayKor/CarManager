@@ -41,10 +41,12 @@ import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.model.*
 import ru.haykor.carmanager.core.presentation.coroutines.ObserveAsEvents
 import ru.haykor.carmanager.core.ui.CarCard
+import ru.haykor.carmanager.core.ui.aboveSharedElements
 import ru.haykor.carmanager.core.ui.sharedBounds
 import ru.haykor.carmanager.core.ui.sharedElement
 import ru.haykor.carmanager.core.ui.theme.AppTheme
 import ru.haykor.carmanager.core.ui.toUiText
+import ru.haykor.carmanager.core.ui.transitionAnimation
 import ru.haykor.carmanager.feature.serviceEditor.component.*
 import ru.haykor.carmanager.feature.serviceEditor.component.ServiceEditorState.Form
 import java.text.DateFormat
@@ -331,6 +333,8 @@ private fun PhotoPicker(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
+                    .aboveSharedElements(1f)
+                    .transitionAnimation()
                     .size(badgeSize)
                     .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
                     .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape)
@@ -344,7 +348,7 @@ private fun PhotoPicker(
                 Icon(
                     painter = painterResource(Res.drawable.close),
                     contentDescription = "Remove photo",
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp)
                 )
             }

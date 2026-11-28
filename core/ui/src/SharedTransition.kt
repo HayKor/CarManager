@@ -1,7 +1,6 @@
 package ru.haykor.carmanager.core.ui
 
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
@@ -37,5 +36,21 @@ fun Modifier.sharedBounds(key: Any): Modifier {
 @Composable
 fun Modifier.aboveSharedElements(zIndex: Float = 1f): Modifier {
     val sts = LocalSharedTransitionScope.current ?: return this
-    return with(sts) { renderInSharedTransitionScopeOverlay(zIndexInOverlay = zIndex) }
+    return with(sts) {
+        renderInSharedTransitionScopeOverlay(zIndexInOverlay = zIndex)
+    }
+}
+
+@Composable
+fun Modifier.transitionAnimation(
+    enter: EnterTransition = fadeIn(animationSpec = ScreenTransition.springSpec),
+    exit: ExitTransition = fadeOut(animationSpec = ScreenTransition.springSpec)
+): Modifier {
+    val avs = LocalAnimatedVisibilityScope.current ?: return this
+    return with(avs) {
+        animateEnterExit(
+            enter = enter,
+            exit = exit
+        )
+    }
 }

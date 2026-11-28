@@ -17,6 +17,7 @@ import io.github.vinceglb.filekit.coil.addPlatformFileSupport
 import ru.haykor.carmanager.core.domain.model.EditorMode
 import ru.haykor.carmanager.core.ui.LocalAnimatedVisibilityScope
 import ru.haykor.carmanager.core.ui.LocalSharedTransitionScope
+import ru.haykor.carmanager.core.ui.ScreenTransition
 import ru.haykor.carmanager.feature.car.ui.CarScreen
 import ru.haykor.carmanager.feature.carEditor.ui.CarEditorScreen
 import ru.haykor.carmanager.feature.main.ui.MainScreen
@@ -55,17 +56,17 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
                             when {
                                 childInstance is RootComponent.Child.PhotoViewer ||
                                     otherChildInstance is RootComponent.Child.PhotoViewer
-                                -> fade()
+                                -> fadeTransition()
 
                                 // CarEditor new
                                 childInstance is RootComponent.Child.CarEditor &&
                                     childInstance.component.id == null
                                 -> slide(orientation = Orientation.Vertical) +
-                                    fade()
+                                    fadeTransition()
 
                                 otherChildInstance is RootComponent.Child.CarEditor &&
                                     otherChildInstance.component.id == null
-                                -> fade()
+                                -> fadeTransition()
 
                                 // end CarEditor new
 
@@ -73,19 +74,19 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
                                 childInstance is RootComponent.Child.ServiceEditor &&
                                     childInstance.component.editorMode is EditorMode.Create
                                 -> slide(orientation = Orientation.Vertical) +
-                                    fade()
+                                    fadeTransition()
 
                                 otherChildInstance is RootComponent.Child.ServiceEditor &&
                                     otherChildInstance.component.editorMode is EditorMode.Create
-                                -> fade()
+                                -> fadeTransition()
 
                                 // end RecordEditor new
 
                                 childInstance is RootComponent.Child.ServiceEditor ||
                                     otherChildInstance is RootComponent.Child.ServiceEditor
-                                -> fade()
+                                -> fadeTransition()
 
-                                else -> fade()
+                                else -> fadeTransition()
                             }
                         }
                     ),
@@ -119,3 +120,6 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
         }
     }
 }
+
+@OptIn(ExperimentalDecomposeApi::class)
+private fun fadeTransition(): StackAnimator = fade(animationSpec = ScreenTransition.springSpec)

@@ -142,7 +142,10 @@ internal fun CarContent(carId: CarId, state: CarState, onIntent: (CarIntent) -> 
                         painterResource(Res.drawable.plus),
                         contentDescription = null
                     )
-                }
+                },
+                modifier = Modifier
+                    .aboveSharedElements(1f)
+                    .transitionAnimation()
             )
         },
         modifier = modifier
