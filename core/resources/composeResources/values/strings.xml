@@ -25,6 +25,22 @@
     <string name="search_hint">Search</string>
     <string name="search_empty_history">No cars or records yet</string>
     <string name="search_empty_on_query">Nothing found for "%1$s"</string>
+    <string name="search_empty_on_filters">Nothing found for the selected filters</string>
+    <string name="search_error_invalid_period">Invalid period</string>
+    <string name="search_filters">Filters</string>
+    <string name="search_filters_count">Filters (%1$d)</string>
+    <string name="search_filters_apply">Apply</string>
+    <string name="search_filters_reset">Reset</string>
+    <string name="search_filters_categories">Categories</string>
+    <string name="search_filters_period">Period</string>
+    <string name="search_filters_car_search_hint">Search cars</string>
+    <string name="search_filters_no_cars">No cars found</string>
+    <string name="search_filters_last_30_days">30 days</string>
+    <string name="search_filters_last_year">Year</string>
+    <string name="search_filters_all_time">All time</string>
+    <string name="search_filters_custom_range">Custom range</string>
+    <string name="search_filters_period_range">%1$s – %2$s</string>
+    <string name="search_filters_remove">Remove filter</string>
 
     <!-- Car editor -->
     <string name="car_editor_title">Create or edit</string>

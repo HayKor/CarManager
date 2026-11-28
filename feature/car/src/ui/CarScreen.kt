@@ -144,7 +144,7 @@ internal fun CarContent(carId: CarId, state: CarState, onIntent: (CarIntent) -> 
                     )
                 },
                 modifier = Modifier
-                    .aboveSharedElements(1f)
+                    .aboveSharedElements(CmZIndex.FAB)
                     .transitionAnimation()
             )
         },

@@ -1,6 +1,7 @@
 package ru.haykor.carmanager.feature.main.ui
 
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -16,7 +17,9 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import ru.haykor.carmanager.Res
+import ru.haykor.carmanager.core.ui.CmZIndex
 import ru.haykor.carmanager.core.ui.aboveSharedElements
+import ru.haykor.carmanager.core.ui.transitionAnimation
 import ru.haykor.carmanager.feature.garage.ui.GarageScreen
 import ru.haykor.carmanager.feature.main.component.MainComponent
 import ru.haykor.carmanager.feature.main.component.MainTab
@@ -53,7 +56,11 @@ fun MainScreen(component: MainComponent, modifier: Modifier = Modifier) {
                     pageContent = pageContent
                 )
             }, // no swipe but no manual state management. Win-win
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier
+                .padding(innerPadding)
+                // Tab screens have their own Scaffold; consume the outer insets so they don't
+                // re-apply navigation bar padding above the bottom bar.
+                .consumeWindowInsets(innerPadding)
         ) { _, child ->
             when (child) {
                 is MainComponent.Child.Garage -> {
@@ -89,7 +96,7 @@ internal val topLevelDestinations: List<TopLevelDestination>
 @Composable
 internal fun AppBottomBar(selected: MainTab, onClick: (MainTab) -> Unit, modifier: Modifier = Modifier) {
     NavigationBar(
-        modifier = modifier
+        modifier = modifier.aboveSharedElements(CmZIndex.NAVIGATION_BAR).transitionAnimation()
     ) {
         topLevelDestinations.forEach { destination ->
             NavigationBarItem(
