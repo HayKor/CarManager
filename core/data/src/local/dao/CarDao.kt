@@ -55,26 +55,33 @@ interface CarDao {
         LEFT JOIN service_records r
           ON r.carId = c.id
           AND (
-            r.rowid IN (SELECT rowid FROM records_fts WHERE records_fts MATCH :t1)
+            (:t1 IS NULL AND :t2 IS NULL AND :t3 IS NULL AND :t4 IS NULL)
+            OR (:t1 IS NOT NULL AND r.rowid IN (SELECT rowid FROM records_fts WHERE records_fts MATCH :t1))
             OR (:t2 IS NOT NULL AND r.rowid IN (SELECT rowid FROM records_fts WHERE records_fts MATCH :t2))
             OR (:t3 IS NOT NULL AND r.rowid IN (SELECT rowid FROM records_fts WHERE records_fts MATCH :t3))
             OR (:t4 IS NOT NULL AND r.rowid IN (SELECT rowid FROM records_fts WHERE records_fts MATCH :t4))
           )
         LEFT JOIN service_categories sc ON sc.id = r.categoryId
-        WHERE (
+        WHERE (:t1 IS NULL OR (
           c.rowid IN (SELECT rowid FROM cars_fts WHERE cars_fts MATCH :t1)
           OR EXISTS (
             SELECT 1 FROM service_records r1
             WHERE r1.carId = c.id
               AND r1.rowid IN (SELECT rowid FROM records_fts WHERE records_fts MATCH :t1)
+              AND (:noCats = 1 OR r1.categoryId IN (:categories))
+              AND (:from IS NULL OR r1.date >= :from)
+              AND (:to IS NULL OR r1.date <= :to)
           )
-        )
+        ))
         AND (:t2 IS NULL OR (
           c.rowid IN (SELECT rowid FROM cars_fts WHERE cars_fts MATCH :t2)
           OR EXISTS (
             SELECT 1 FROM service_records r2
             WHERE r2.carId = c.id
               AND r2.rowid IN (SELECT rowid FROM records_fts WHERE records_fts MATCH :t2)
+              AND (:noCats = 1 OR r2.categoryId IN (:categories))
+              AND (:from IS NULL OR r2.date >= :from)
+              AND (:to IS NULL OR r2.date <= :to)
           )
         ))
         AND (:t3 IS NULL OR (
@@ -83,6 +90,9 @@ interface CarDao {
             SELECT 1 FROM service_records r3
             WHERE r3.carId = c.id
               AND r3.rowid IN (SELECT rowid FROM records_fts WHERE records_fts MATCH :t3)
+              AND (:noCats = 1 OR r3.categoryId IN (:categories))
+              AND (:from IS NULL OR r3.date >= :from)
+              AND (:to IS NULL OR r3.date <= :to)
           )
         ))
         AND (:t4 IS NULL OR (
@@ -91,12 +101,30 @@ interface CarDao {
             SELECT 1 FROM service_records r4
             WHERE r4.carId = c.id
               AND r4.rowid IN (SELECT rowid FROM records_fts WHERE records_fts MATCH :t4)
+              AND (:noCats = 1 OR r4.categoryId IN (:categories))
+              AND (:from IS NULL OR r4.date >= :from)
+              AND (:to IS NULL OR r4.date <= :to)
           )
         ))
+        AND (:noCars = 1 OR c.id IN (:carIds))
+        AND (:noCats = 1 OR r.categoryId IN (:categories))
+        AND (:from IS NULL OR r.date >= :from)
+        AND (:to IS NULL OR r.date <= :to)
         ORDER BY c.createdAt, c.id, r.date DESC
         """
     )
-    fun searchCarsAndRecords(t1: String, t2: String?, t3: String?, t4: String?): Flow<List<CarRecordSearchRow>>
+    fun searchCarsAndRecords(
+        t1: String?,
+        t2: String?,
+        t3: String?,
+        t4: String?,
+        noCars: Int,
+        carIds: List<String>,
+        noCats: Int,
+        categories: List<String>,
+        from: Long?,
+        to: Long?
+    ): Flow<List<CarRecordSearchRow>>
 
     @Insert
     suspend fun insert(entity: CarEntity)
