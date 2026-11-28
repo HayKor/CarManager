@@ -1,5 +1,9 @@
 package ru.haykor.carmanager.feature.garage.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -18,7 +22,9 @@ import ru.haykor.carmanager.*
 import ru.haykor.carmanager.core.designsystem.CmSegmentedGap
 import ru.haykor.carmanager.core.designsystem.cmAnimateItem
 import ru.haykor.carmanager.core.designsystem.cmSegmentShape
+import ru.haykor.carmanager.core.domain.model.Car
 import ru.haykor.carmanager.core.ui.CarCard
+import ru.haykor.carmanager.core.ui.ScreenTransition
 import ru.haykor.carmanager.core.ui.SearchBar
 import ru.haykor.carmanager.core.ui.sharedBounds
 import ru.haykor.carmanager.core.ui.theme.AppTheme
@@ -97,43 +103,73 @@ private fun GarageBody(
     padding: PaddingValues,
     modifier: Modifier = Modifier
 ) {
-    Box(
+    val body = when (val content = state.content) {
+        GarageState.Content.Loading -> GarageBodyState.Loading
+        is GarageState.Content.EmptySearch -> GarageBodyState.EmptySearch(content.query)
+        GarageState.Content.EmptyGarage -> GarageBodyState.EmptyGarage
+        is GarageState.Content.Cars -> GarageBodyState.Cars(content.items)
+    }
+
+    AnimatedContent(
+        targetState = body,
+        transitionSpec = {
+            fadeIn(animationSpec = ScreenTransition.springSpec) togetherWith
+                fadeOut(animationSpec = ScreenTransition.springSpec)
+        },
+        contentKey = { it is GarageBodyState.Cars },
+        label = "GarageBody",
         modifier = modifier
             .fillMaxSize()
             .padding(top = 8.dp)
-    ) {
-        when (val content = state.content) {
-            GarageState.Content.Loading -> Unit
+    ) { target ->
+        when (target) {
+            GarageBodyState.Loading -> Unit
 
-            is GarageState.Content.EmptySearch -> GarageEmptySearch(
-                query = content.query,
+            is GarageBodyState.EmptySearch -> GarageEmptySearch(
+                query = target.query,
                 modifier = Modifier.padding(padding)
             )
 
-            GarageState.Content.EmptyGarage -> GarageEmpty(
+            GarageBodyState.EmptyGarage -> GarageEmpty(
                 onAddClick = { onIntent(GarageIntent.AddCarClicked) },
                 modifier = Modifier.padding(padding)
             )
 
-            is GarageState.Content.Cars -> LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = padding,
-                verticalArrangement = Arrangement.spacedBy(CmSegmentedGap)
-            ) {
-                itemsIndexed(content.items, key = { _, car -> car.id.value }) { index, car ->
-                    CarCard(
-                        car = car,
-                        shape = cmSegmentShape(index, content.items.size),
-                        onClick = { onIntent(GarageIntent.CarClicked(car.id)) },
-                        modifier = Modifier
-                            .sharedBounds(key = car.id.value)
-                            .padding(horizontal = 16.dp)
-                            .cmAnimateItem()
-                    )
-                }
-            }
+            is GarageBodyState.Cars -> GarageCarsList(
+                items = target.items,
+                padding = padding,
+                onIntent = onIntent
+            )
         }
     }
+}
+
+@Composable
+private fun GarageCarsList(items: List<Car>, padding: PaddingValues, onIntent: (GarageIntent) -> Unit) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = padding,
+        verticalArrangement = Arrangement.spacedBy(CmSegmentedGap)
+    ) {
+        itemsIndexed(items, key = { _, car -> car.id.value }) { index, car ->
+            CarCard(
+                car = car,
+                shape = cmSegmentShape(index, items.size),
+                onClick = { onIntent(GarageIntent.CarClicked(car.id)) },
+                modifier = Modifier
+                    .sharedBounds(key = car.id.value)
+                    .padding(horizontal = 16.dp)
+                    .cmAnimateItem()
+            )
+        }
+    }
+}
+
+private sealed interface GarageBodyState {
+    data object Loading : GarageBodyState
+    data class EmptySearch(val query: String) : GarageBodyState
+    data object EmptyGarage : GarageBodyState
+    data class Cars(val items: List<Car>) : GarageBodyState
 }
 
 @Composable

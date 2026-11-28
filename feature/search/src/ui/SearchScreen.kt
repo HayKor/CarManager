@@ -1,7 +1,11 @@
 package ru.haykor.carmanager.feature.search.ui
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -197,64 +201,94 @@ private fun SearchBody(
     onIntent: (SearchIntent) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    when {
-        groups.isEmpty() && query.isBlank() && filters.isEmpty -> SearchEmpty(
-            text = stringResource(Res.string.search_empty_history),
-            modifier = modifier
-        )
+    val body = when {
+        groups.isEmpty() && query.isBlank() && filters.isEmpty -> SearchBodyState.EmptyHistory
+        groups.isEmpty() && query.isBlank() -> SearchBodyState.EmptyFilters
+        groups.isEmpty() -> SearchBodyState.EmptyQuery(query.trim())
+        else -> SearchBodyState.Results(groups)
+    }
 
-        groups.isEmpty() && query.isBlank() -> SearchEmpty(
-            text = stringResource(Res.string.search_empty_on_filters),
-            modifier = modifier
-        )
+    AnimatedContent(
+        targetState = body,
+        transitionSpec = {
+            fadeIn(animationSpec = ScreenTransition.springSpec) togetherWith
+                fadeOut(animationSpec = ScreenTransition.springSpec)
+        },
+        contentKey = { it is SearchBodyState.Results },
+        label = "SearchBody",
+        modifier = modifier.fillMaxSize()
+    ) { target ->
+        when (target) {
+            SearchBodyState.EmptyHistory -> SearchEmpty(
+                text = stringResource(Res.string.search_empty_history)
+            )
 
-        groups.isEmpty() -> SearchEmpty(
-            text = stringResource(Res.string.search_empty_on_query, query.trim()),
-            modifier = modifier
-        )
+            SearchBodyState.EmptyFilters -> SearchEmpty(
+                text = stringResource(Res.string.search_empty_on_filters)
+            )
 
-        else -> LazyColumn(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp)
-                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
-            contentPadding = PaddingValues(top = 8.dp)
-        ) {
-            groups.forEachIndexed { groupIndex, group ->
-                if (groupIndex > 0) {
-                    item(key = "gap_${group.car.id.value}") {
-                        Spacer(Modifier.height(24.dp))
-                    }
+            is SearchBodyState.EmptyQuery -> SearchEmpty(
+                text = stringResource(Res.string.search_empty_on_query, target.query)
+            )
+
+            is SearchBodyState.Results -> SearchResultsList(
+                groups = target.groups,
+                onIntent = onIntent
+            )
+        }
+    }
+}
+
+@Composable
+private fun SearchResultsList(groups: List<CarSearchResult>, onIntent: (SearchIntent) -> Unit) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp)
+            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
+        contentPadding = PaddingValues(top = 8.dp)
+    ) {
+        groups.forEachIndexed { groupIndex, group ->
+            if (groupIndex > 0) {
+                item(key = "gap_${group.car.id.value}") {
+                    Spacer(Modifier.height(24.dp))
                 }
+            }
 
-                stickyHeader(key = "car_${group.car.id.value}") {
-                    SearchCarHeader(
-                        car = group.car,
-                        hasRecords = group.records.isNotEmpty(),
-                        onClick = { onIntent(SearchIntent.CarClicked(group.car.id)) },
-                        modifier = Modifier
-                            .padding(bottom = CmSegmentedGap / 2)
-                            .cmAnimateItem()
-                    )
-                }
+            stickyHeader(key = "car_${group.car.id.value}") {
+                SearchCarHeader(
+                    car = group.car,
+                    hasRecords = group.records.isNotEmpty(),
+                    onClick = { onIntent(SearchIntent.CarClicked(group.car.id)) },
+                    modifier = Modifier
+                        .padding(bottom = CmSegmentedGap / 2)
+                        .cmAnimateItem()
+                )
+            }
 
-                itemsIndexed(
-                    items = group.records,
-                    key = { _, record -> record.record.id.value }
-                ) { index, record ->
-                    ServiceRecordRow(
-                        record = record,
-                        shape = cmSegmentShape(index + 1, group.records.size + 1),
-                        onClick = { onIntent(SearchIntent.RecordClicked(record.record.id)) },
-                        modifier = Modifier
-                            .sharedBounds(key = record.record.id.value)
-                            .padding(bottom = CmSegmentedGap / 2)
-                            .cmAnimateItem()
-                    )
-                }
+            itemsIndexed(
+                items = group.records,
+                key = { _, record -> record.record.id.value }
+            ) { index, record ->
+                ServiceRecordRow(
+                    record = record,
+                    shape = cmSegmentShape(index + 1, group.records.size + 1),
+                    onClick = { onIntent(SearchIntent.RecordClicked(record.record.id)) },
+                    modifier = Modifier
+                        .sharedBounds(key = record.record.id.value)
+                        .padding(bottom = CmSegmentedGap / 2)
+                        .cmAnimateItem()
+                )
             }
         }
     }
+}
+
+private sealed interface SearchBodyState {
+    data object EmptyHistory : SearchBodyState
+    data object EmptyFilters : SearchBodyState
+    data class EmptyQuery(val query: String) : SearchBodyState
+    data class Results(val groups: List<CarSearchResult>) : SearchBodyState
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
