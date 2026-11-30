@@ -6,6 +6,9 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import ru.haykor.carmanager.core.designsystem.LocalSpacing
+import ru.haykor.carmanager.core.designsystem.Spacing
 
 private val lightScheme = lightColorScheme(
     primary = primaryLight,
@@ -87,10 +90,12 @@ private val darkScheme = darkColorScheme(
 fun AppTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val colorScheme = if (darkTheme) darkScheme else lightScheme
 
-    MaterialExpressiveTheme(
-        colorScheme = colorScheme,
-        motionScheme = MotionScheme.expressive(),
-        typography = AppTypography,
-        content = content
-    )
+    CompositionLocalProvider(LocalSpacing provides Spacing()) {
+        MaterialExpressiveTheme(
+            colorScheme = colorScheme,
+            motionScheme = MotionScheme.expressive(),
+            typography = AppTypography,
+            content = content
+        )
+    }
 }

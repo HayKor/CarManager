@@ -19,6 +19,7 @@ import org.jetbrains.compose.resources.stringResource
 import ru.haykor.carmanager.Res
 import ru.haykor.carmanager.core.designsystem.CmNavRow
 import ru.haykor.carmanager.core.designsystem.LicensePlate
+import ru.haykor.carmanager.core.designsystem.LocalSpacing
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.PlateCountry
 import ru.haykor.carmanager.core.domain.model.Car
@@ -28,6 +29,7 @@ import ru.haykor.carmanager.mileage_km
 
 @Composable
 fun CarCard(car: Car, onClick: () -> Unit, modifier: Modifier = Modifier, shape: Shape = RectangleShape) {
+    val spacing = LocalSpacing.current
     CmNavRow(
         onClick = onClick,
         modifier = modifier,
@@ -37,7 +39,7 @@ fun CarCard(car: Car, onClick: () -> Unit, modifier: Modifier = Modifier, shape:
             Column {
                 Text(stringResource(Res.string.mileage_km, formatNumber(car.mileage)))
                 car.plate?.let {
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(spacing.xs))
                     LicensePlate(plate = it)
                 }
             }

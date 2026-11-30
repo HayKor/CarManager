@@ -14,12 +14,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import ru.haykor.carmanager.*
 import ru.haykor.carmanager.core.designsystem.CmSegmentedGap
+import ru.haykor.carmanager.core.designsystem.LocalSpacing
 import ru.haykor.carmanager.core.designsystem.cmAnimateItem
 import ru.haykor.carmanager.core.designsystem.cmSegmentShape
 import ru.haykor.carmanager.core.domain.model.Car
@@ -103,6 +103,7 @@ private fun GarageBody(
     padding: PaddingValues,
     modifier: Modifier = Modifier
 ) {
+    val spacing = LocalSpacing.current
     val body = when (val content = state.content) {
         GarageState.Content.Loading -> GarageBodyState.Loading
         is GarageState.Content.EmptySearch -> GarageBodyState.EmptySearch(content.query)
@@ -120,7 +121,7 @@ private fun GarageBody(
         label = "GarageBody",
         modifier = modifier
             .fillMaxSize()
-            .padding(top = 8.dp)
+            .padding(top = spacing.xs)
     ) { target ->
         when (target) {
             GarageBodyState.Loading -> Unit
@@ -146,6 +147,7 @@ private fun GarageBody(
 
 @Composable
 private fun GarageCarsList(items: List<Car>, padding: PaddingValues, onIntent: (GarageIntent) -> Unit) {
+    val spacing = LocalSpacing.current
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = padding,
@@ -158,7 +160,7 @@ private fun GarageCarsList(items: List<Car>, padding: PaddingValues, onIntent: (
                 onClick = { onIntent(GarageIntent.CarClicked(car.id)) },
                 modifier = Modifier
                     .sharedBounds(key = car.id.value)
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = spacing.md)
                     .cmAnimateItem()
             )
         }
@@ -174,25 +176,27 @@ private sealed interface GarageBodyState {
 
 @Composable
 private fun GarageEmpty(onAddClick: () -> Unit, modifier: Modifier = Modifier) {
+    val spacing = LocalSpacing.current
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(32.dp),
+            .padding(spacing.xxl),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(stringResource(Res.string.garage_empty_title), style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(spacing.md))
         OutlinedButton(onClick = onAddClick) { Text(stringResource(Res.string.garage_add_car)) }
     }
 }
 
 @Composable
 private fun GarageEmptySearch(query: String, modifier: Modifier = Modifier) {
+    val spacing = LocalSpacing.current
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(32.dp),
+            .padding(spacing.xxl),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

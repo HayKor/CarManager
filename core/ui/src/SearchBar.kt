@@ -19,6 +19,7 @@ import org.jetbrains.compose.resources.painterResource
 import ru.haykor.carmanager.Res
 import ru.haykor.carmanager.chevron_left
 import ru.haykor.carmanager.close
+import ru.haykor.carmanager.core.designsystem.LocalSpacing
 import ru.haykor.carmanager.core.ui.theme.AppTheme
 import ru.haykor.carmanager.search
 
@@ -31,11 +32,12 @@ fun SearchBar(
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
+    val spacing = LocalSpacing.current
     var isFocused by remember { mutableStateOf(false) }
     val isActive = isFocused || query.isNotEmpty()
 
     val horizontalInset by animateDpAsState(
-        targetValue = if (isActive) 4.dp else 16.dp,
+        targetValue = if (isActive) spacing.xxs else spacing.md,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "SearchBarInset"
     )
@@ -75,7 +77,7 @@ fun SearchBar(
                             .height(56.dp)
                             .clip(MaterialTheme.shapes.extraLarge)
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .padding(horizontal = 4.dp),
+                            .padding(horizontal = spacing.xxs),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (isActive) {
@@ -105,7 +107,7 @@ fun SearchBar(
                             }
                         }
 
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(spacing.xxs))
 
                         Box(modifier = Modifier.weight(1f)) {
                             if (query.isEmpty()) {

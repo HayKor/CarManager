@@ -29,6 +29,7 @@ fun CmDateRangePickerDialog(
     onConfirm: (startMillis: Long, endMillis: Long) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val spacing = LocalSpacing.current
     val pickerState = rememberDateRangePickerState(
         initialSelectedStartDateMillis = initialStartMillis?.toPickerDateMillis(),
         initialSelectedEndDateMillis = initialEndMillis?.toPickerDateMillis()
@@ -66,8 +67,8 @@ fun CmDateRangePickerDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 8.dp, end = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                            .padding(bottom = spacing.xs, end = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs, Alignment.End)
                     ) {
                         TextButton(onClick = onDismiss) {
                             Text(dismissLabel)
