@@ -30,6 +30,7 @@ import ru.haykor.carmanager.*
 import ru.haykor.carmanager.core.designsystem.CmSectionHeader
 import ru.haykor.carmanager.core.designsystem.CmSegmentedGap
 import ru.haykor.carmanager.core.designsystem.LicensePlate
+import ru.haykor.carmanager.core.designsystem.LocalSpacing
 import ru.haykor.carmanager.core.designsystem.cmSegmentShape
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.PlateCountry
@@ -181,6 +182,7 @@ private fun CarDetails(
     onIntent: (CarIntent) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val spacing = LocalSpacing.current
     DeleteDialog(
         isShow = isShowDialog,
         onDismiss = { onIntent(CarIntent.DeleteDismissed) },
@@ -188,7 +190,7 @@ private fun CarDetails(
     )
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+        contentPadding = PaddingValues(horizontal = spacing.md, vertical = spacing.xs)
     ) {
         item(key = "summary") {
             CarSummaryCard(
@@ -270,6 +272,7 @@ private fun DeleteDialog(isShow: Boolean, onDismiss: () -> Unit, onConfirm: () -
 
 @Composable
 private fun CarSummaryCard(car: Car, shape: Shape) {
+    val spacing = LocalSpacing.current
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         shape = shape,
@@ -278,8 +281,8 @@ private fun CarSummaryCard(car: Car, shape: Shape) {
             .padding(bottom = CmSegmentedGap)
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier = Modifier.padding(spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
             car.plate?.let { LicensePlate(it) }
 
@@ -302,13 +305,14 @@ private fun CarSummaryCard(car: Car, shape: Shape) {
 
 @Composable
 private fun CarDetailsCard(car: Car, modifier: Modifier = Modifier) {
+    val spacing = LocalSpacing.current
     Card(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         ),
         modifier = modifier
             .fillMaxWidth()
-            .padding(bottom = 12.dp)
+            .padding(bottom = spacing.sm)
     ) {
         ListItem(
             leadingContent = {
@@ -329,6 +333,7 @@ private fun CarDetailsCard(car: Car, modifier: Modifier = Modifier) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CarNoteCard(note: String, shape: Shape, modifier: Modifier = Modifier) {
+    val spacing = LocalSpacing.current
     var expanded by remember { mutableStateOf(false) }
     var overflows by remember { mutableStateOf(false) }
 
@@ -344,18 +349,18 @@ private fun CarNoteCard(note: String, shape: Shape, modifier: Modifier = Modifie
         ),
         modifier = modifier
             .fillMaxWidth()
-            .padding(bottom = 12.dp)
+            .padding(bottom = spacing.sm)
             .animateContentSize()
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp)
+                .padding(spacing.lg)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -397,6 +402,7 @@ private fun CarNoteCard(note: String, shape: Shape, modifier: Modifier = Modifie
 
 @Composable
 private fun ServiceHistoryEmpty() {
+    val spacing = LocalSpacing.current
     Text(
         text = stringResource(Res.string.car_service_history_empty),
         style = MaterialTheme.typography.bodyMedium,
@@ -404,16 +410,17 @@ private fun ServiceHistoryEmpty() {
         textAlign = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 24.dp)
+            .padding(vertical = spacing.xl)
     )
 }
 
 @Composable
 private fun CarNotFound(onBackClick: () -> Unit, modifier: Modifier = Modifier) {
+    val spacing = LocalSpacing.current
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(32.dp),
+            .padding(spacing.xxl),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -422,14 +429,14 @@ private fun CarNotFound(onBackClick: () -> Unit, modifier: Modifier = Modifier) 
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(spacing.xs))
         Text(
             text = stringResource(Res.string.car_not_found_description),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(spacing.xl))
         OutlinedButton(onClick = onBackClick) {
             Text(stringResource(Res.string.go_back))
         }

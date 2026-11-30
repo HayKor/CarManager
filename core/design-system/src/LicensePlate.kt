@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.sp
 /** Real plates are white with black characters regardless of the app theme. */
 @Composable
 fun LicensePlate(plate: String, modifier: Modifier = Modifier.Companion) {
+    val spacing = LocalSpacing.current
     Surface(
         shape = RoundedCornerShape(6.dp),
         color = Color.White,
@@ -29,7 +30,7 @@ fun LicensePlate(plate: String, modifier: Modifier = Modifier.Companion) {
             fontWeight = FontWeight.Bold,
             fontSize = 16.sp,
             letterSpacing = 1.sp,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = spacing.xxs)
         )
     }
 }

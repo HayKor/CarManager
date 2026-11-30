@@ -33,6 +33,7 @@ import org.jetbrains.compose.resources.stringResource
 import ru.haykor.carmanager.*
 import ru.haykor.carmanager.core.designsystem.CmSectionHeader
 import ru.haykor.carmanager.core.designsystem.FormTextField
+import ru.haykor.carmanager.core.designsystem.LocalSpacing
 import ru.haykor.carmanager.core.designsystem.UnsavedChangesDialog
 import ru.haykor.carmanager.core.designsystem.cmSegmentShape
 import ru.haykor.carmanager.core.domain.CarId
@@ -170,6 +171,7 @@ internal fun ServiceEditorContent(
 
 @Composable
 private fun ServiceEditorForm(form: Form, onIntent: (ServiceEditorIntent) -> Unit, modifier: Modifier = Modifier) {
+    val spacing = LocalSpacing.current
     val input = form.input
 
     ConfirmationDialog(
@@ -191,7 +193,7 @@ private fun ServiceEditorForm(form: Form, onIntent: (ServiceEditorIntent) -> Uni
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = spacing.md, vertical = spacing.xs)
     ) {
         Column {
             CmSectionHeader(stringResource(Res.string.service_editor_section_car))
@@ -202,7 +204,7 @@ private fun ServiceEditorForm(form: Form, onIntent: (ServiceEditorIntent) -> Uni
             )
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(spacing.xs))
         FormSection(stringResource(Res.string.service_editor_section_record)) {
             CategoryPicker(
                 selectedName = form.categories.first { it.id == input.categoryId }.name,
@@ -218,7 +220,7 @@ private fun ServiceEditorForm(form: Form, onIntent: (ServiceEditorIntent) -> Uni
                 onDatePicked = { onIntent(ServiceEditorIntent.DatePicked(it)) }
             )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 ServiceField(
                     field = RecordField.AT_MILEAGE,
                     value = input.atMileage,
@@ -250,7 +252,7 @@ private fun ServiceEditorForm(form: Form, onIntent: (ServiceEditorIntent) -> Uni
             )
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(spacing.xs))
         FormSection(stringResource(Res.string.service_editor_section_note)) {
             ServiceField(
                 field = RecordField.NOTE,
@@ -265,7 +267,7 @@ private fun ServiceEditorForm(form: Form, onIntent: (ServiceEditorIntent) -> Uni
             )
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(spacing.md))
     }
 }
 
@@ -408,6 +410,7 @@ private fun ConfirmationDialog(
 
 @Composable
 private fun FormSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    val spacing = LocalSpacing.current
     Column {
         CmSectionHeader(title)
         Surface(
@@ -415,8 +418,8 @@ private fun FormSection(title: String, content: @Composable ColumnScope.() -> Un
             color = MaterialTheme.colorScheme.surfaceContainer
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(spacing.md),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
                 content = content
             )
         }
@@ -566,10 +569,11 @@ private fun LoadingContent(modifier: Modifier = Modifier) {
 
 @Composable
 private fun NotFoundContent(onBackClick: () -> Unit, modifier: Modifier = Modifier) {
+    val spacing = LocalSpacing.current
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(32.dp),
+            .padding(spacing.xxl),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -578,14 +582,14 @@ private fun NotFoundContent(onBackClick: () -> Unit, modifier: Modifier = Modifi
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(spacing.xs))
         Text(
             text = stringResource(Res.string.service_editor_unavailable_description),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(spacing.xl))
         TextButton(onClick = onBackClick) {
             Text(stringResource(Res.string.go_back))
         }
@@ -594,6 +598,7 @@ private fun NotFoundContent(onBackClick: () -> Unit, modifier: Modifier = Modifi
 
 @Composable
 private fun SaveBar(isDirty: Boolean, isBusy: Boolean, onClick: () -> Unit) {
+    val spacing = LocalSpacing.current
     Surface(tonalElevation = 3.dp) {
         Button(
             onClick = onClick,
@@ -604,7 +609,7 @@ private fun SaveBar(isDirty: Boolean, isBusy: Boolean, onClick: () -> Unit) {
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = spacing.md, vertical = spacing.sm)
                 .height(52.dp)
         ) {
             if (isBusy) {

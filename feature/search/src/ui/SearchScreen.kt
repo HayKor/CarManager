@@ -33,6 +33,7 @@ import ru.haykor.carmanager.*
 import ru.haykor.carmanager.core.designsystem.CmDateRangePickerDialog
 import ru.haykor.carmanager.core.designsystem.CmFilterChip
 import ru.haykor.carmanager.core.designsystem.CmSegmentedGap
+import ru.haykor.carmanager.core.designsystem.LocalSpacing
 import ru.haykor.carmanager.core.designsystem.cmAnimateItem
 import ru.haykor.carmanager.core.designsystem.cmSegmentShape
 import ru.haykor.carmanager.core.domain.CarId
@@ -120,12 +121,13 @@ internal fun SearchContent(state: SearchState, onIntent: (SearchIntent) -> Unit,
 
 @Composable
 private fun ActiveFiltersRow(state: SearchState, onIntent: (SearchIntent) -> Unit) {
+    val spacing = LocalSpacing.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = spacing.md, vertical = spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
         verticalAlignment = Alignment.CenterVertically
     ) {
         CmFilterChip(
@@ -240,17 +242,18 @@ private fun SearchBody(
 
 @Composable
 private fun SearchResultsList(groups: List<CarSearchResult>, onIntent: (SearchIntent) -> Unit) {
+    val spacing = LocalSpacing.current
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = spacing.md)
             .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
-        contentPadding = PaddingValues(top = 8.dp)
+        contentPadding = PaddingValues(top = spacing.xs)
     ) {
         groups.forEachIndexed { groupIndex, group ->
             if (groupIndex > 0) {
                 item(key = "gap_${group.car.id.value}") {
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(spacing.xl))
                 }
             }
 
@@ -293,6 +296,7 @@ private sealed interface SearchBodyState {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun FilterSheet(state: SearchState, onIntent: (SearchIntent) -> Unit) {
+    val spacing = LocalSpacing.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var carQuery by remember { mutableStateOf("") }
     var showRangePicker by remember { mutableStateOf(false) }
@@ -313,14 +317,14 @@ private fun FilterSheet(state: SearchState, onIntent: (SearchIntent) -> Unit) {
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, bottom = spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(spacing.xs)
         ) {
             item {
                 Text(
                     text = stringResource(Res.string.search_filters),
                     style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(top = 8.dp)
+                    modifier = Modifier.padding(top = spacing.xs)
                 )
             }
 
@@ -359,7 +363,7 @@ private fun FilterSheet(state: SearchState, onIntent: (SearchIntent) -> Unit) {
             }
 
             item {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                HorizontalDivider(modifier = Modifier.padding(vertical = spacing.xs))
                 Text(
                     text = stringResource(Res.string.search_filters_categories),
                     style = MaterialTheme.typography.titleMedium
@@ -367,7 +371,7 @@ private fun FilterSheet(state: SearchState, onIntent: (SearchIntent) -> Unit) {
             }
 
             item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     state.categories.forEach { category ->
                         val selected = category.id in state.draftFilters.categories
                         CmFilterChip(
@@ -391,7 +395,7 @@ private fun FilterSheet(state: SearchState, onIntent: (SearchIntent) -> Unit) {
             }
 
             item {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                HorizontalDivider(modifier = Modifier.padding(vertical = spacing.xs))
                 Text(
                     text = stringResource(Res.string.search_filters_period),
                     style = MaterialTheme.typography.titleMedium
@@ -399,7 +403,7 @@ private fun FilterSheet(state: SearchState, onIntent: (SearchIntent) -> Unit) {
             }
 
             item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     CmFilterChip(
                         selected = state.draftPeriodPreset == PeriodPreset.Last30Days,
                         onClick = { onIntent(SearchIntent.SetPeriod(PeriodPreset.Last30Days)) },
@@ -439,7 +443,7 @@ private fun FilterSheet(state: SearchState, onIntent: (SearchIntent) -> Unit) {
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.End)
                 ) {
                     TextButton(
                         onClick = {
@@ -474,15 +478,16 @@ private fun FilterSheet(state: SearchState, onIntent: (SearchIntent) -> Unit) {
 
 @Composable
 private fun CarFilterRow(car: Car, checked: Boolean, onCheckedChange: () -> Unit) {
+    val spacing = LocalSpacing.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onCheckedChange)
-            .padding(vertical = 4.dp),
+            .padding(vertical = spacing.xxs),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Checkbox(checked = checked, onCheckedChange = { onCheckedChange() })
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(spacing.sm))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = car.title,
@@ -508,7 +513,8 @@ private fun SearchCarHeader(car: Car, hasRecords: Boolean, onClick: () -> Unit, 
         car.plate
     ).joinToString(" · ")
 
-    val bottomDp by animateDpAsState(targetValue = if (hasRecords) 0.dp else 24.dp)
+    val spacing = LocalSpacing.current
+    val bottomDp by animateDpAsState(targetValue = if (hasRecords) spacing.default else spacing.xl)
 
     Surface(
         onClick = onClick,
@@ -518,12 +524,12 @@ private fun SearchCarHeader(car: Car, hasRecords: Boolean, onClick: () -> Unit, 
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+            modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(spacing.xxs)
             ) {
                 Text(
                     text = car.title,
@@ -548,10 +554,11 @@ private fun SearchCarHeader(car: Car, hasRecords: Boolean, onClick: () -> Unit, 
 
 @Composable
 private fun SearchEmpty(text: String, modifier: Modifier = Modifier) {
+    val spacing = LocalSpacing.current
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(32.dp),
+            .padding(spacing.xxl),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

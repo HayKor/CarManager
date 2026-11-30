@@ -293,6 +293,7 @@ internal fun FooContent(state: FooState, onIntent: (FooIntent) -> Unit, modifier
 
 - `AppTheme` = `MaterialExpressiveTheme` + `MotionScheme.expressive()`; wrap screens/previews.
 - Design system first: `FormTextField`, `CmNavRow`, `CmSectionHeader`, `UnsavedChangesDialog`, `LicensePlate`, `cmSegmentShape`, `CmSegmentedGap`.
+- Spacing: `val spacing = LocalSpacing.current` in composables, then `padding(spacing.md)`, `spacedBy(spacing.xs)`, `Spacer(Modifier.height(spacing.sm))`. Tokens are `default`(0), `xxs`(4), `xs`(8), `sm`(12), `md`(16), `lg`(20), `xl`(24), `xxl`(32); `AppTheme` provides them. Sizes, radii, strokes and icon sizes stay literal.
 - `core/ui` for app-specific pieces: `CarCard`, `ServiceRecordRow`, theme, `formatNumber`, `formatDate`, `Car.title`, `DataError.toUiText()`.
 - Field errors are mapped to strings in the feature UI (`CarFieldError.message`, `RecordFieldError.message`).
 - Icons are Compose resources (`Res.drawable.*`), not `material-icons`.

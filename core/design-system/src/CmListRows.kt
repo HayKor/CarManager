@@ -16,9 +16,6 @@ import ru.haykor.carmanager.keyboard_arrow_right
 
 val CmSegmentedGap: Dp = ListItemDefaults.SegmentedGap
 
-private val SectionHeaderPadding =
-    PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 4.dp)
-
 @Composable
 fun cmSegmentShape(index: Int, count: Int): Shape = ListItemDefaults.segmentedShapes(index = index, count = count).shape
 
@@ -35,6 +32,7 @@ fun CmNavRow(
     showChevron: Boolean = true,
     content: @Composable () -> Unit
 ) {
+    val spacing = LocalSpacing.current
     SegmentedListItem(
         onClick = onClick,
         shapes = ListItemDefaults.shapes(shape = shape),
@@ -51,7 +49,7 @@ fun CmNavRow(
                 {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs)
                     ) {
                         trailingContent?.invoke()
                         if (showChevron) CmChevron()
@@ -73,12 +71,15 @@ private fun CmChevron() = Icon(
 
 @Composable
 fun CmSectionHeader(text: String, modifier: Modifier = Modifier) {
+    val spacing = LocalSpacing.current
     Text(
         text = text,
         style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(SectionHeaderPadding)
+        modifier = modifier.padding(
+            PaddingValues(start = spacing.lg, end = spacing.lg, top = 18.dp, bottom = spacing.xxs)
+        )
     )
 }
 // TODO: CmSelectionRow, CmSwitchRow, CmSectionHeader when needed,
