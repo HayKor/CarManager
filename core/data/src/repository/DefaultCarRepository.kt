@@ -16,6 +16,8 @@ import ru.haykor.carmanager.core.domain.model.Car
 import ru.haykor.carmanager.core.domain.model.CarDraft
 import ru.haykor.carmanager.core.domain.repository.CarRepository
 import ru.haykor.carmanager.core.result.DataResult
+import ru.haykor.carmanager.core.result.EmptyResult
+import ru.haykor.carmanager.core.result.flatMap
 import kotlin.time.Clock
 
 @Inject
@@ -25,16 +27,37 @@ class DefaultCarRepository(private val carDao: CarDao, private val clock: Clock)
     override suspend fun create(draft: CarDraft): DataResult<CarId, DataError> = safeCall {
         val id = CarId.random()
         val now = clock.now().toEpochMilliseconds()
-        carDao.insert(draft.toEntity(id, createdAt = now, updatedAt = now))
+        carDao.insert(draft.toEntity(id, createdAt = now, updatedAt = now, mileageUpdatedAt = now))
         return@safeCall id
     }
 
-    override suspend fun update(id: CarId, draft: CarDraft) = safeCall {
-        carDao.update(draft.toUpdate(id, clock.now().toEpochMilliseconds()))
-    }
+    override suspend fun update(id: CarId, draft: CarDraft): EmptyResult<DataError> =
+        safeCall { carDao.get(id) }.flatMap { current ->
+            if (current == null) {
+                DataResult.Failure(DataError.Local.Unknown)
+            } else {
+                safeCall {
+                    val now = clock.now().toEpochMilliseconds()
+                    carDao.update(
+                        draft.toUpdate(
+                            id = id,
+                            now = now,
+                            mileageUpdatedAt = if (draft.mileage != current.mileage) now else current.mileageUpdatedAt
+                        )
+                    )
+                }
+            }
+        }
 
     override suspend fun delete(id: CarId) = safeCall {
         carDao.delete(id)
+    }
+
+    override suspend fun updateMileage(id: CarId, mileage: Long): EmptyResult<DataError> = safeCall {
+        val at = clock.now().toEpochMilliseconds()
+        carDao.updateMileage(id, mileage, at)
+    }.flatMap { updated ->
+        if (updated == 0) DataResult.Failure(DataError.Local.Unknown) else DataResult.Success(Unit)
     }
 
     override fun observeCars(): Flow<List<Car>> = carDao.observeCars().map { entities ->

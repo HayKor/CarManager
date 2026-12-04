@@ -20,7 +20,9 @@ fun ServiceRecordDraft.toEntity(id: ServiceRecordId, createdAt: Long, updatedAt:
     photoUri = photoUri,
     date = date,
     createdAt = createdAt,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    nextDueKm = nextDueKm,
+    nextDueDate = nextDueDate
 )
 
 fun ServiceRecordDraft.toUpdate(id: ServiceRecordId, updatedAt: Long) = ServiceRecordUpdate(
@@ -32,7 +34,9 @@ fun ServiceRecordDraft.toUpdate(id: ServiceRecordId, updatedAt: Long) = ServiceR
     note = note,
     photoUri = photoUri,
     date = date,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    nextDueKm = nextDueKm,
+    nextDueDate = nextDueDate
 )
 
 fun ServiceRecordEntity.toDomain() = ServiceRecord(
@@ -45,7 +49,9 @@ fun ServiceRecordEntity.toDomain() = ServiceRecord(
     photoUri = photoUri,
     date = date,
     createdAt = createdAt,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    nextDueKm = nextDueKm,
+    nextDueDate = nextDueDate
 )
 
 fun ServiceRecordWithCategory.toDetails() = ServiceRecordDetails(

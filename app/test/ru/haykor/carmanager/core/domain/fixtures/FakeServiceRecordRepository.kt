@@ -26,6 +26,10 @@ internal class FakeServiceRecordRepository(initial: List<ServiceRecord>, val cat
 
     // updated cars with their new mileage if present
     val updatedCars = mutableListOf<Pair<CarId, Long?>>()
+
+    // car mileage date passed with every create/update call, null when the car is left alone
+    val newCarMileageAts = mutableListOf<Long?>()
+
     val updated = mutableListOf<Pair<ServiceRecordId, ServiceRecordDraft>>()
 
     var saveGate: CompletableDeferred<Unit>? = null
@@ -53,9 +57,14 @@ internal class FakeServiceRecordRepository(initial: List<ServiceRecord>, val cat
 
     override suspend fun delete(id: ServiceRecordId): EmptyResult<DataError> = DataResult.Success(Unit)
 
-    override suspend fun createWithMileage(draft: ServiceRecordDraft, newCarMileage: Long?): EmptyResult<DataError> {
+    override suspend fun createWithMileage(
+        draft: ServiceRecordDraft,
+        newCarMileage: Long?,
+        newCarMileageAt: Long?
+    ): EmptyResult<DataError> {
         writeError?.let { return DataResult.Failure(it) }
         created.add(draft)
+        newCarMileageAts.add(newCarMileageAt)
         saveGate?.await()
 
         val record = draft.toDomain()
@@ -67,10 +76,12 @@ internal class FakeServiceRecordRepository(initial: List<ServiceRecord>, val cat
     override suspend fun updateWithMileage(
         id: ServiceRecordId,
         draft: ServiceRecordDraft,
-        newCarMileage: Long?
+        newCarMileage: Long?,
+        newCarMileageAt: Long?
     ): EmptyResult<DataError> {
         writeError?.let { return DataResult.Failure(it) }
         updated.add(id to draft)
+        newCarMileageAts.add(newCarMileageAt)
         saveGate?.await()
 
         val record = draft.toDomain(id)

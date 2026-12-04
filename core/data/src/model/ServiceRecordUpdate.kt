@@ -13,5 +13,7 @@ data class ServiceRecordUpdate(
     val note: String?,
     val photoUri: String?,
     val date: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val nextDueKm: Long? = null,
+    val nextDueDate: Long? = null
 )
