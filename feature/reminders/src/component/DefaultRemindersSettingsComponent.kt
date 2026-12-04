@@ -141,8 +141,8 @@ class DefaultRemindersSettingsComponent(
 
     /** Scheduling is best-effort after a persisted save; a failure must not reopen or freeze the editor. */
     private suspend fun onSaved() {
-        runCatching { scheduler.sync() }
-        runCatching { scheduler.requestImmediateCheck() }
+        scheduleBestEffort { scheduler.sync() }
+        scheduleBestEffort { scheduler.requestImmediateCheck() }
         reduce(RemindersSettingsMutation.SaveSucceeded)
     }
 

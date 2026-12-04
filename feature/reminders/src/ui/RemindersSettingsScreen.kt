@@ -274,7 +274,7 @@ internal fun rememberNotificationsEnabledState(): MutableState<Boolean> {
     return notificationsEnabled
 }
 
-/** Mirrors ReminderNotifier: platform toggle plus a blocked or missing reminder channel both count as enabled. */
+/** Mirrors ReminderNotifier: a missing reminder channel counts as enabled, a blocked channel does not. */
 internal fun areNotificationsEnabled(context: Context): Boolean {
     val manager = NotificationManagerCompat.from(context)
     if (!manager.areNotificationsEnabled()) return false
