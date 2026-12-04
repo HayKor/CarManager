@@ -15,4 +15,7 @@ interface ServiceCategoryDao {
 
     @Query("SELECT * FROM service_categories ORDER BY name")
     fun observeAll(): Flow<List<ServiceCategoryEntity>>
+
+    @Query("SELECT * FROM service_categories")
+    suspend fun getAll(): List<ServiceCategoryEntity>
 }
