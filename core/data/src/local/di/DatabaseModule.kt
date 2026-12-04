@@ -10,9 +10,12 @@ import io.github.vinceglb.filekit.filesDir
 import kotlinx.coroutines.Dispatchers
 import ru.haykor.carmanager.core.data.local.AppDatabase
 import ru.haykor.carmanager.core.data.local.dao.CarDao
+import ru.haykor.carmanager.core.data.local.dao.ReminderLogDao
+import ru.haykor.carmanager.core.data.local.dao.ReminderRuleDao
 import ru.haykor.carmanager.core.data.local.dao.ServiceCategoryDao
 import ru.haykor.carmanager.core.data.local.dao.ServiceRecordDao
 import ru.haykor.carmanager.core.data.local.migration.MIGRATION_1_2
+import ru.haykor.carmanager.core.data.local.migration.MIGRATION_2_3
 
 @ContributesTo(AppScope::class)
 interface DatabaseModule {
@@ -32,7 +35,7 @@ interface DatabaseModule {
         )
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
     }
 
@@ -44,6 +47,12 @@ interface DatabaseModule {
 
     @Provides
     fun provideServiceCategoryDao(database: AppDatabase): ServiceCategoryDao = database.serviceCategoryDao()
+
+    @Provides
+    fun provideReminderRuleDao(database: AppDatabase): ReminderRuleDao = database.reminderRuleDao()
+
+    @Provides
+    fun provideReminderLogDao(database: AppDatabase): ReminderLogDao = database.reminderLogDao()
 }
 
 @Qualifier
