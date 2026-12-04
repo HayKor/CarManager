@@ -146,6 +146,44 @@ class DefaultRemindersSettingsComponentTest {
     }
 
     @Test
+    fun `non numeric interval surfaces InvalidInterval and does not save`() = runTest(dispatcher) {
+        val component = createComponent()
+        runCurrent()
+
+        component.accept(RemindersSettingsIntent.EditClicked(categories[0].id))
+        component.accept(RemindersSettingsIntent.IntervalKmChanged("abc"))
+        component.accept(RemindersSettingsIntent.SaveClicked)
+        runCurrent()
+
+        val editor = component.state.value.editor
+        assertNotNull(editor)
+        assertEquals(ReminderRuleError.InvalidInterval, editor.error)
+        assertTrue(ruleRepository.categoryCalls.isEmpty())
+        assertFalse(component.state.value.isSaving)
+        assertEquals(0, scheduler.syncCalls)
+    }
+
+    @Test
+    fun `scheduler failure does not block save completion`() = runTest(dispatcher) {
+        scheduler.syncError = IllegalStateException("sync failed")
+        scheduler.immediateCheckError = IllegalStateException("check failed")
+        ruleRepository.emit(listOf(ReminderRule(categories[0].id, null, 5_000L, 6, enabled = true)))
+        val component = createComponent()
+        runCurrent()
+
+        component.accept(RemindersSettingsIntent.Toggled(categories[0].id, enabled = false))
+        runCurrent()
+
+        assertEquals(
+            listOf(CategoryRuleCall(categories[0].id, 5_000L, 6, enabled = false)),
+            ruleRepository.categoryCalls
+        )
+        assertEquals(1, scheduler.syncCalls)
+        assertEquals(1, scheduler.immediateChecks)
+        assertFalse(component.state.value.isSaving)
+    }
+
+    @Test
     fun `toggle on with intervals enables the rule`() = runTest(dispatcher) {
         ruleRepository.emit(listOf(ReminderRule(categories[0].id, null, 5_000L, 6, enabled = false)))
         val component = createComponent()

@@ -72,4 +72,31 @@ class RemindersSettingsReducerTest {
 
         assertEquals(ReminderIntervalInputs(km = 10_000L, months = 6), editor.toIntervalInputs())
     }
+
+    @Test
+    fun `unparseable km yields InvalidInterval while blank months stays null`() {
+        val editor = ReminderRuleEditorState(
+            categoryId = category.id,
+            categoryName = category.name,
+            intervalKm = "abc",
+            intervalMonths = ""
+        )
+
+        assertEquals(
+            ReminderIntervalInputs(km = null, months = null, parseError = ReminderRuleError.InvalidInterval),
+            editor.toIntervalInputs()
+        )
+    }
+
+    @Test
+    fun `blank fields stay null without a parse error`() {
+        val editor = ReminderRuleEditorState(
+            categoryId = category.id,
+            categoryName = category.name,
+            intervalKm = " ",
+            intervalMonths = ""
+        )
+
+        assertEquals(ReminderIntervalInputs(km = null, months = null), editor.toIntervalInputs())
+    }
 }

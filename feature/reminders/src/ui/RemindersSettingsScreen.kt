@@ -28,12 +28,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -49,6 +54,7 @@ import ru.haykor.carmanager.core.ui.formatNumber
 import ru.haykor.carmanager.error_reminder_interval_invalid
 import ru.haykor.carmanager.error_reminder_interval_required
 import ru.haykor.carmanager.error_unknown
+import ru.haykor.carmanager.feature.reminders.REMINDER_CHANNEL_ID
 import ru.haykor.carmanager.feature.reminders.component.CategoryRuleRow
 import ru.haykor.carmanager.feature.reminders.component.ReminderRuleEditorState
 import ru.haykor.carmanager.feature.reminders.component.RemindersSettingsComponent
@@ -69,12 +75,12 @@ import ru.haykor.carmanager.title_settings
 fun RemindersSettingsScreen(component: RemindersSettingsComponent, modifier: Modifier = Modifier) {
     val state by component.state.subscribeAsState()
     val context = LocalContext.current
-    var notificationsEnabled by remember { mutableStateOf(areNotificationsEnabled(context)) }
+    val notificationsEnabled = rememberNotificationsEnabledState()
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) {
-        notificationsEnabled = areNotificationsEnabled(context)
+        notificationsEnabled.value = areNotificationsEnabled(context)
         component.accept(RemindersSettingsIntent.NotificationPermissionResult)
     }
 
@@ -88,10 +94,10 @@ fun RemindersSettingsScreen(component: RemindersSettingsComponent, modifier: Mod
 
     RemindersSettingsContent(
         state = state,
-        notificationsEnabled = notificationsEnabled,
+        notificationsEnabled = notificationsEnabled.value,
         onIntent = component::accept,
         onToggle = { categoryId, enabled ->
-            if (enabled && shouldRequestNotificationPermission(context, notificationsEnabled)) {
+            if (enabled && shouldRequestNotificationPermission(context, notificationsEnabled.value)) {
                 permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
             component.accept(RemindersSettingsIntent.Toggled(categoryId, enabled))
@@ -245,8 +251,36 @@ internal fun ReminderRuleError.toMessageRes(): StringResource = when (this) {
     is ReminderRuleError.Data -> Res.string.error_unknown
 }
 
-internal fun areNotificationsEnabled(context: Context): Boolean =
-    (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).areNotificationsEnabled()
+/**
+ * Tracks whether reminders can reach the user. Recomputed on every resume so returning from the
+ * system notification settings updates the banner; the observer is removed when the screen leaves composition.
+ */
+@Composable
+internal fun rememberNotificationsEnabledState(): MutableState<Boolean> {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val notificationsEnabled = remember(context) { mutableStateOf(areNotificationsEnabled(context)) }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notificationsEnabled.value = areNotificationsEnabled(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    return notificationsEnabled
+}
+
+/** Mirrors ReminderNotifier: platform toggle plus a blocked or missing reminder channel both count as enabled. */
+internal fun areNotificationsEnabled(context: Context): Boolean {
+    val manager = NotificationManagerCompat.from(context)
+    if (!manager.areNotificationsEnabled()) return false
+    val channel = manager.getNotificationChannel(REMINDER_CHANNEL_ID)
+    return channel == null || channel.importance != NotificationManager.IMPORTANCE_NONE
+}
 
 internal fun shouldRequestNotificationPermission(context: Context, notificationsEnabled: Boolean): Boolean =
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&

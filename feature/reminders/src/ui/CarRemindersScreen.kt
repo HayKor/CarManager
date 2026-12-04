@@ -25,9 +25,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,12 +54,12 @@ import ru.haykor.carmanager.settings_section_reminders
 fun CarRemindersScreen(component: CarRemindersComponent, modifier: Modifier = Modifier) {
     val state by component.state.subscribeAsState()
     val context = LocalContext.current
-    var notificationsEnabled by remember { mutableStateOf(areNotificationsEnabled(context)) }
+    val notificationsEnabled = rememberNotificationsEnabledState()
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) {
-        notificationsEnabled = areNotificationsEnabled(context)
+        notificationsEnabled.value = areNotificationsEnabled(context)
         component.accept(CarRemindersIntent.NotificationPermissionResult)
     }
 
@@ -79,7 +76,7 @@ fun CarRemindersScreen(component: CarRemindersComponent, modifier: Modifier = Mo
         onIntent = component::accept,
         onSave = {
             if (state.editor?.mode == RuleMode.CUSTOM &&
-                shouldRequestNotificationPermission(context, notificationsEnabled)
+                shouldRequestNotificationPermission(context, notificationsEnabled.value)
             ) {
                 permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }

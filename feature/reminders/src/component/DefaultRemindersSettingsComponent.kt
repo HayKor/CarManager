@@ -118,6 +118,10 @@ class DefaultRemindersSettingsComponent(
         val editor = state.value.editor ?: return
         if (state.value.isSaving) return
         val inputs = editor.toIntervalInputs()
+        inputs.parseError?.let { error ->
+            reduce(RemindersSettingsMutation.SaveFailed(error))
+            return
+        }
 
         scope.launch {
             reduce(RemindersSettingsMutation.SaveStarted)
@@ -135,9 +139,10 @@ class DefaultRemindersSettingsComponent(
         }
     }
 
+    /** Scheduling is best-effort after a persisted save; a failure must not reopen or freeze the editor. */
     private suspend fun onSaved() {
-        scheduler.sync()
-        scheduler.requestImmediateCheck()
+        runCatching { scheduler.sync() }
+        runCatching { scheduler.requestImmediateCheck() }
         reduce(RemindersSettingsMutation.SaveSucceeded)
     }
 

@@ -70,6 +70,8 @@ sealed interface CarRemindersMutation {
 sealed interface CarRuleSavePlan {
     data class Clear(val categoryId: ServiceCategoryId) : CarRuleSavePlan
 
+    data class Invalid(val error: ReminderRuleError) : CarRuleSavePlan
+
     data class Save(
         val categoryId: ServiceCategoryId,
         val intervalKm: Long?,
@@ -195,6 +197,9 @@ object CarRemindersReducer {
 
         RuleMode.CUSTOM -> {
             val inputs = editor.toIntervalInputs()
+            inputs.parseError?.let { error ->
+                return CarRuleSavePlan.Invalid(error)
+            }
             CarRuleSavePlan.Save(
                 categoryId = editor.categoryId,
                 intervalKm = inputs.km,

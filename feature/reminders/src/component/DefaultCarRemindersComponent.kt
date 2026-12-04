@@ -117,6 +117,11 @@ class DefaultCarRemindersComponent(
             val result = when (val plan = CarRemindersReducer.savePlan(editor)) {
                 is CarRuleSavePlan.Clear -> clearCarRule(carId, plan.categoryId)
 
+                is CarRuleSavePlan.Invalid -> {
+                    onSaveFailed(plan.error)
+                    return@launch
+                }
+
                 is CarRuleSavePlan.Save -> saveRule(
                     target = ReminderRuleTarget.Car(carId, plan.categoryId),
                     intervalKm = plan.intervalKm,
@@ -131,9 +136,10 @@ class DefaultCarRemindersComponent(
         }
     }
 
+    /** Scheduling is best-effort after a persisted save; a failure must not reopen or freeze the editor. */
     private suspend fun onSaved() {
-        scheduler.sync()
-        scheduler.requestImmediateCheck()
+        runCatching { scheduler.sync() }
+        runCatching { scheduler.requestImmediateCheck() }
         reduce(CarRemindersMutation.SaveSucceeded)
     }
 

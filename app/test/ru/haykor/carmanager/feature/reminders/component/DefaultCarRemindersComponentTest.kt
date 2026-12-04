@@ -153,6 +153,46 @@ class DefaultCarRemindersComponentTest {
     }
 
     @Test
+    fun `non numeric custom interval surfaces InvalidInterval and does not save`() = runTest(dispatcher) {
+        val component = createComponent()
+        runCurrent()
+
+        component.accept(CarRemindersIntent.RowClicked(categories[0].id))
+        component.accept(CarRemindersIntent.ModeChanged(RuleMode.CUSTOM))
+        component.accept(CarRemindersIntent.IntervalKmChanged("abc"))
+        component.accept(CarRemindersIntent.SaveClicked)
+        runCurrent()
+
+        val editor = component.state.value.editor
+        assertNotNull(editor)
+        assertEquals(ReminderRuleError.InvalidInterval, editor.error)
+        assertTrue(ruleRepository.carCalls.isEmpty())
+        assertFalse(component.state.value.isSaving)
+        assertEquals(0, scheduler.syncCalls)
+    }
+
+    @Test
+    fun `scheduler failure still closes the editor after a successful save`() = runTest(dispatcher) {
+        scheduler.syncError = IllegalStateException("sync failed")
+        ruleRepository.emit(listOf(ReminderRule(categories[0].id, null, 5_000L, 6, enabled = true)))
+        val component = createComponent()
+        runCurrent()
+
+        component.accept(CarRemindersIntent.RowClicked(categories[0].id))
+        component.accept(CarRemindersIntent.ModeChanged(RuleMode.CUSTOM))
+        component.accept(CarRemindersIntent.SaveClicked)
+        runCurrent()
+
+        assertEquals(
+            listOf(CarRuleCall(carId, categories[0].id, 5_000L, 6, enabled = true)),
+            ruleRepository.carCalls
+        )
+        assertNull(component.state.value.editor)
+        assertFalse(component.state.value.isSaving)
+        assertEquals(1, scheduler.immediateChecks)
+    }
+
+    @Test
     fun `a repository failure emits SaveFailed`() = runTest(dispatcher) {
         ruleRepository.writeError = DataError.Local.Unknown
         ruleRepository.emit(listOf(ReminderRule(categories[0].id, carId, 8_000L, 12, enabled = true)))

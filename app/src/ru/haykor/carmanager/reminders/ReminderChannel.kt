@@ -7,6 +7,7 @@ import androidx.core.app.NotificationManagerCompat
 import dev.zacsweers.metro.Inject
 import org.jetbrains.compose.resources.getString
 import ru.haykor.carmanager.Res
+import ru.haykor.carmanager.feature.reminders.REMINDER_CHANNEL_ID
 import ru.haykor.carmanager.reminders_notification_channel_description
 import ru.haykor.carmanager.reminders_notification_channel_name
 
@@ -28,6 +29,6 @@ class ReminderChannel(private val context: Context) {
     }
 
     companion object {
-        const val ID = "service_reminders"
+        const val ID = REMINDER_CHANNEL_ID
     }
 }

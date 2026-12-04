@@ -11,6 +11,8 @@ dependencies:
   - $libs.decompose.extensions.compose
   - $compose.preview
   - $libs.androidx.activity.compose
+  - $libs.androidx.core.ktx
+  - $libs.androidx.lifecycle.runtime.compose
 
 dependencies@android:
   - $compose.uiTooling
