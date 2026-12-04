@@ -4,25 +4,34 @@ import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.first
 import ru.haykor.carmanager.core.domain.model.Car
 import ru.haykor.carmanager.core.domain.model.EditorMode
+import ru.haykor.carmanager.core.domain.model.ReminderRule
 import ru.haykor.carmanager.core.domain.model.ServiceCategory
 import ru.haykor.carmanager.core.domain.model.ServiceRecord
 import ru.haykor.carmanager.core.domain.model.ServiceRecordFormInput
 import ru.haykor.carmanager.core.domain.repository.CarRepository
+import ru.haykor.carmanager.core.domain.repository.ReminderRuleRepository
 import ru.haykor.carmanager.core.domain.repository.ServiceCategoryRepository
 import ru.haykor.carmanager.core.domain.repository.ServiceRecordRepository
 import kotlin.time.Clock
 
-data class ServiceEditorData(val input: ServiceRecordFormInput, val car: Car, val categories: List<ServiceCategory>)
+data class ServiceEditorData(
+    val input: ServiceRecordFormInput,
+    val car: Car,
+    val categories: List<ServiceCategory>,
+    val rules: List<ReminderRule>
+)
 
 @Inject
 class GetInitialServiceEditorDataUseCase(
     private val cars: CarRepository,
     private val records: ServiceRecordRepository,
     private val categories: ServiceCategoryRepository,
+    private val rules: ReminderRuleRepository,
     private val clock: Clock
 ) {
     suspend operator fun invoke(mode: EditorMode): ServiceEditorData? {
         val allCategories = categories.observeAll().first()
+        val allRules = rules.observeRules().first()
 
         return when (mode) {
             is EditorMode.Create -> {
@@ -35,7 +44,8 @@ class GetInitialServiceEditorDataUseCase(
                         atMileage = car.mileage.toString()
                     ),
                     car = car,
-                    categories = allCategories
+                    categories = allCategories,
+                    rules = allRules
                 )
             }
 
@@ -45,7 +55,8 @@ class GetInitialServiceEditorDataUseCase(
                 ServiceEditorData(
                     input = recordDetails.record.toFormInput(),
                     car = car,
-                    categories = allCategories
+                    categories = allCategories,
+                    rules = allRules
                 )
             }
         }
@@ -58,6 +69,8 @@ class GetInitialServiceEditorDataUseCase(
         price = price?.toString() ?: "",
         note = note.orEmpty(),
         photoUri = photoUri,
-        date = date
+        date = date,
+        nextDueKm = nextDueKm?.toString() ?: "",
+        nextDueDate = nextDueDate
     )
 }

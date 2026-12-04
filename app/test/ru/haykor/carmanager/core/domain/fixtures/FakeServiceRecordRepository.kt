@@ -124,6 +124,8 @@ internal class FakeServiceRecordRepository(initial: List<ServiceRecord>, val cat
         photoUri = photoUri,
         date = date,
         createdAt = 0L,
-        updatedAt = 0L
+        updatedAt = 0L,
+        nextDueKm = nextDueKm,
+        nextDueDate = nextDueDate
     )
 }

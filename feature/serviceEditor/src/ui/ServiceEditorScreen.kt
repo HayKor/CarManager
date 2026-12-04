@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -53,6 +54,7 @@ import ru.haykor.carmanager.feature.serviceEditor.component.*
 import ru.haykor.carmanager.feature.serviceEditor.component.ServiceEditorState.Form
 import java.text.DateFormat
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -217,6 +219,7 @@ private fun ServiceEditorForm(form: Form, onIntent: (ServiceEditorIntent) -> Uni
             DatePickerField(
                 date = input.date,
                 enabled = !form.isBusy,
+                label = stringResource(Res.string.service_editor_date),
                 onDatePicked = { onIntent(ServiceEditorIntent.DatePicked(it)) }
             )
 
@@ -253,6 +256,9 @@ private fun ServiceEditorForm(form: Form, onIntent: (ServiceEditorIntent) -> Uni
         }
 
         Spacer(Modifier.height(spacing.xs))
+        NextDueSection(form = form, onIntent = onIntent)
+
+        Spacer(Modifier.height(spacing.xs))
         FormSection(stringResource(Res.string.service_editor_section_note)) {
             ServiceField(
                 field = RecordField.NOTE,
@@ -268,6 +274,92 @@ private fun ServiceEditorForm(form: Form, onIntent: (ServiceEditorIntent) -> Uni
         }
 
         Spacer(Modifier.height(spacing.md))
+    }
+}
+
+@Composable
+private fun NextDueSection(form: Form, onIntent: (ServiceEditorIntent) -> Unit, modifier: Modifier = Modifier) {
+    val spacing = LocalSpacing.current
+    val nextDue = form.nextDue
+    val rule = nextDue.rule
+
+    Column(modifier) {
+        CmSectionHeader(stringResource(Res.string.service_editor_section_next_due))
+        Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainer
+        ) {
+            Column(
+                modifier = Modifier.padding(spacing.md),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm)
+            ) {
+                if (rule == null) {
+                    Text(
+                        text = stringResource(Res.string.service_editor_next_due_no_rule),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    return@Column
+                }
+
+                val numberFormat = remember { NumberFormat.getIntegerInstance() }
+                val dateFormat = remember { SimpleDateFormat("d MMM", Locale.getDefault()) }
+                val summary = listOfNotNull(
+                    nextDue.kmText.toLongOrNull()
+                        ?.let { stringResource(Res.string.mileage_km, numberFormat.format(it)) },
+                    nextDue.date?.let { dateFormat.format(Date(it)) }
+                ).joinToString(" / ")
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            onIntent(ServiceEditorIntent.NextDueExpanded(!nextDue.expanded))
+                        }
+                ) {
+                    Text(
+                        text = stringResource(Res.string.service_editor_next_due_summary, summary),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        painter = painterResource(Res.drawable.keyboard_arrow_right),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.rotate(if (nextDue.expanded) 90f else 0f)
+                    )
+                }
+
+                if (nextDue.expanded) {
+                    FormTextField(
+                        value = nextDue.kmText,
+                        onValueChange = {
+                            onIntent(ServiceEditorIntent.FieldChanged(RecordField.NEXT_DUE_KM, digitsOnly(it)))
+                        },
+                        onFocusLost = { onIntent(ServiceEditorIntent.FieldBlurred(RecordField.NEXT_DUE_KM)) },
+                        label = stringResource(Res.string.service_editor_next_due_km),
+                        error = form.errors[RecordField.NEXT_DUE_KM]?.message(RecordField.NEXT_DUE_KM),
+                        suffix = stringResource(Res.string.unit_km),
+                        enabled = !form.isBusy,
+                        keyboardOptions = NumberKeyboard,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    DatePickerField(
+                        date = nextDue.date ?: form.input.date,
+                        enabled = !form.isBusy,
+                        label = stringResource(Res.string.service_editor_next_due_date),
+                        onDatePicked = { onIntent(ServiceEditorIntent.NextDueDatePicked(it)) }
+                    )
+                    TextButton(
+                        onClick = { onIntent(ServiceEditorIntent.ResetNextDueClicked) },
+                        enabled = !form.isBusy && (nextDue.kmTouched || nextDue.dateTouched)
+                    ) {
+                        Text(stringResource(Res.string.service_editor_next_due_reset))
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -504,7 +596,7 @@ private fun CategoryPicker(
 }
 
 @Composable
-private fun DatePickerField(date: Long, enabled: Boolean, onDatePicked: (Long) -> Unit) {
+private fun DatePickerField(date: Long, enabled: Boolean, label: String, onDatePicked: (Long) -> Unit) {
     var showDatePicker by remember { mutableStateOf(false) }
     val formattedDate = remember(date) {
         DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault()).format(Date(date))
@@ -517,12 +609,12 @@ private fun DatePickerField(date: Long, enabled: Boolean, onDatePicked: (Long) -
         singleLine = true,
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
-        label = { Text(stringResource(Res.string.service_editor_date)) },
+        label = { Text(label) },
         trailingIcon = {
             IconButton(onClick = { showDatePicker = true }, enabled = enabled) {
                 Icon(
                     painter = painterResource(Res.drawable.calendar_month),
-                    contentDescription = stringResource(Res.string.service_editor_date)
+                    contentDescription = label
                 )
             }
         },
@@ -662,6 +754,8 @@ private fun RecordField.label(): String = stringResource(
         RecordField.AT_MILEAGE -> Res.string.field_mileage
         RecordField.NOTE -> Res.string.field_note
         RecordField.PRICE -> Res.string.service_editor_price
+        RecordField.NEXT_DUE_KM -> Res.string.service_editor_next_due_km
+        RecordField.NEXT_DUE_DATE -> Res.string.service_editor_next_due_date
     }
 )
 
@@ -673,11 +767,15 @@ private fun RecordFieldError.message(field: RecordField): String = when (this) {
         RecordField.AT_MILEAGE -> stringResource(Res.string.error_invalid_mileage)
         RecordField.PRICE -> stringResource(Res.string.error_invalid_price)
         RecordField.NOTE -> stringResource(Res.string.error_invalid)
+        RecordField.NEXT_DUE_KM -> stringResource(Res.string.error_invalid_mileage)
+        RecordField.NEXT_DUE_DATE -> stringResource(Res.string.error_invalid)
     }
 
     is TooLong -> stringResource(Res.string.error_too_long, maxLength)
 
     is MileageOutOfSequence -> toText()
+
+    NextDueBeforeRecord -> stringResource(Res.string.error_next_due_before_record)
 }
 
 @Composable

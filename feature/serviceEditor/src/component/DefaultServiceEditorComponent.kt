@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import ru.haykor.carmanager.core.domain.model.EditorMode
 import ru.haykor.carmanager.core.domain.repository.PhotoRepository
+import ru.haykor.carmanager.core.domain.repository.ReminderScheduler
 import ru.haykor.carmanager.core.domain.repository.ServiceRecordRepository
 import ru.haykor.carmanager.core.domain.usecase.GetInitialServiceEditorDataUseCase
 import ru.haykor.carmanager.core.domain.usecase.MileageResolution
@@ -31,6 +32,7 @@ class DefaultServiceEditorComponent(
     private val saveServiceRecord: SaveServiceRecordUseCase,
     private val recordRepo: ServiceRecordRepository,
     private val photoRepo: PhotoRepository,
+    private val scheduler: ReminderScheduler,
     private val onBack: () -> Unit,
     private val onOpenImage: (photoPath: String) -> Unit
 ) : ServiceEditorComponent,
@@ -69,6 +71,12 @@ class DefaultServiceEditorComponent(
         is ServiceEditorIntent.CategoryPicked -> reduce(CategoryPicked(intent.categoryId))
 
         is ServiceEditorIntent.DatePicked -> reduce(DatePicked(intent.date))
+
+        is ServiceEditorIntent.NextDueDatePicked -> reduce(NextDueDatePicked(intent.date))
+
+        is ServiceEditorIntent.NextDueExpanded -> reduce(SetNextDueExpanded(intent.expanded))
+
+        ServiceEditorIntent.ResetNextDueClicked -> reduce(NextDueReset)
 
         ServiceEditorIntent.ImageClicked -> {
             val photoPath = (state.value as? ServiceEditorState.Form)?.input?.photoUri ?: return
@@ -222,7 +230,8 @@ class DefaultServiceEditorComponent(
                         InitialFormLoaded(
                             input = result.input,
                             car = result.car,
-                            categories = result.categories
+                            categories = result.categories,
+                            rules = result.rules
                         )
                     )
                 }
@@ -263,6 +272,7 @@ class DefaultServiceEditorComponent(
                 }
 
                 is DataResult.Success -> {
+                    scheduler.requestImmediateCheck()
                     exitAfterSave(committedPhotoKey)
                 }
             }
@@ -277,7 +287,10 @@ class DefaultServiceEditorComponent(
         reduce(SetIsDeleting(true))
         scope.launch {
             when (val result = recordRepo.delete(id = editorMode.recordId)) {
-                is DataResult.Success -> exitAfterDelete()
+                is DataResult.Success -> {
+                    scheduler.requestImmediateCheck()
+                    exitAfterDelete()
+                }
 
                 is DataResult.Failure -> {
                     reduce(SetIsDeleting(false))
@@ -344,7 +357,8 @@ class DefaultServiceEditorComponentFactory(
     private val getInitialServiceEditorData: GetInitialServiceEditorDataUseCase,
     private val saveServiceRecord: SaveServiceRecordUseCase,
     private val recordRepo: ServiceRecordRepository,
-    private val photoRepo: PhotoRepository
+    private val photoRepo: PhotoRepository,
+    private val scheduler: ReminderScheduler
 ) : ServiceEditorComponent.Factory {
 
     override fun create(
@@ -359,6 +373,7 @@ class DefaultServiceEditorComponentFactory(
         saveServiceRecord = saveServiceRecord,
         recordRepo = recordRepo,
         photoRepo = photoRepo,
+        scheduler = scheduler,
         onBack = onBack,
         onOpenImage = onOpenImage
     )
