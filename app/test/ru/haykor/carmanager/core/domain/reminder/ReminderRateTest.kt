@@ -30,11 +30,21 @@ class ReminderRateTest {
     @Test
     fun `points less than thirty days apart yield null`() {
         val points = listOf(
-            MileagePoint(LocalDate(2026, 6, 1), 100_000),
-            MileagePoint(LocalDate(2026, 6, 21), 105_000)
+            MileagePoint(LocalDate(2026, 5, 25), 100_000),
+            MileagePoint(LocalDate(2026, 6, 10), 105_000)
         )
 
         assertNull(estimateRate(points, today))
+    }
+
+    @Test
+    fun `points exactly thirty days apart yield a rate`() {
+        val points = listOf(
+            MileagePoint(LocalDate(2026, 4, 16), 100_000),
+            MileagePoint(LocalDate(2026, 5, 16), 103_000)
+        )
+
+        assertEquals(100.0, estimateRate(points, today)!!, 0.001)
     }
 
     @Test
