@@ -161,11 +161,10 @@ class ReminderDaoTest {
         updatedAt = 1
     )
 
-    private fun log(categoryId: ServiceCategoryId, anchorRecordId: ServiceRecordId, level: String) =
-        ReminderLogEntity(
-            carId = carId,
-            categoryId = categoryId,
-            anchorRecordId = anchorRecordId,
-            lastLevel = level
-        )
+    private fun log(categoryId: ServiceCategoryId, anchorRecordId: ServiceRecordId, level: String) = ReminderLogEntity(
+        carId = carId,
+        categoryId = categoryId,
+        anchorRecordId = anchorRecordId,
+        lastLevel = level
+    )
 }

@@ -17,7 +17,4 @@ import ru.haykor.carmanager.core.domain.CarId
         )
     ]
 )
-data class ReminderSnoozeEntity(
-    @PrimaryKey val carId: CarId,
-    val until: Long
-)
+data class ReminderSnoozeEntity(@PrimaryKey val carId: CarId, val until: Long)
