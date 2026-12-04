@@ -16,11 +16,17 @@ interface ServiceRecordRepository {
     suspend fun update(id: ServiceRecordId, draft: ServiceRecordDraft): EmptyResult<DataError>
     suspend fun delete(id: ServiceRecordId): EmptyResult<DataError>
 
-    suspend fun createWithMileage(draft: ServiceRecordDraft, newCarMileage: Long?): EmptyResult<DataError>
+    suspend fun createWithMileage(
+        draft: ServiceRecordDraft,
+        newCarMileage: Long?,
+        newCarMileageAt: Long?
+    ): EmptyResult<DataError>
+
     suspend fun updateWithMileage(
         id: ServiceRecordId,
         draft: ServiceRecordDraft,
-        newCarMileage: Long?
+        newCarMileage: Long?,
+        newCarMileageAt: Long?
     ): EmptyResult<DataError>
 
     suspend fun mileageBounds(

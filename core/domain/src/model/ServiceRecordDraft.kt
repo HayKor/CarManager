@@ -10,5 +10,7 @@ data class ServiceRecordDraft(
     val categoryId: ServiceCategoryId,
     val note: String?,
     val photoUri: String?,
-    val date: Long
+    val date: Long,
+    val nextDueKm: Long? = null,
+    val nextDueDate: Long? = null
 )

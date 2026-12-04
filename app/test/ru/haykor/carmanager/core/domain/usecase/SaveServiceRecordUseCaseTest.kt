@@ -56,6 +56,7 @@ class SaveServiceRecordUseCaseTest {
             assertEquals(0, records.created.size, "created")
             assertEquals(0, records.updated.size, "updated")
             assertEquals(0, records.updatedCars.size, "updatedCars")
+            assertEquals(0, records.newCarMileageAts.size, "newCarMileageAts")
         }
     }
 
@@ -70,6 +71,7 @@ class SaveServiceRecordUseCaseTest {
         assertIs<DataResult.Success<*>>(result)
         assertEquals(14_000L, sut.records.created.single().atMileage)
         assertEquals(defaultCar.id to 14_000L, sut.records.updatedCars.single())
+        assertEquals(listOf<Long?>(1L), sut.records.newCarMileageAts)
     }
 
     @Test
@@ -81,6 +83,7 @@ class SaveServiceRecordUseCaseTest {
         assertIs<DataResult.Success<*>>(result)
         assertEquals(1, sut.records.created.size)
         assertEquals(0, sut.records.updatedCars.size)
+        assertEquals(listOf<Long?>(null), sut.records.newCarMileageAts)
     }
 
     @Test
@@ -125,6 +128,7 @@ class SaveServiceRecordUseCaseTest {
         assertIs<DataResult.Success<*>>(result)
         assertEquals(1, sut.records.created.size)
         assertEquals(0, sut.records.updatedCars.size)
+        assertEquals(listOf<Long?>(null), sut.records.newCarMileageAts)
     }
 
     @Test
@@ -209,6 +213,7 @@ class SaveServiceRecordUseCaseTest {
         assertIs<DataResult.Success<*>>(result)
         assertEquals(latest.id, sut.records.updated.single().first)
         assertEquals(11_000L, sut.records.updatedCars.single().second)
+        assertEquals(listOf<Long?>(1L), sut.records.newCarMileageAts)
     }
 
     @Test
@@ -235,6 +240,7 @@ class SaveServiceRecordUseCaseTest {
         assertIs<DataResult.Success<*>>(result)
         assertEquals(1, sut.records.updated.size)
         assertEquals(0, sut.records.updatedCars.size)
+        assertEquals(listOf<Long?>(null), sut.records.newCarMileageAts)
     }
 
     @Test

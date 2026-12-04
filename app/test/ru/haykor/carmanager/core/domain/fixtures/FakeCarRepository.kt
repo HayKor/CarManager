@@ -21,6 +21,7 @@ internal class FakeCarRepository(initial: List<Car>) : CarRepository {
 
     val created = mutableListOf<CarDraft>()
     val updated = mutableListOf<Pair<CarId, CarDraft>>()
+    val updatedMileages = mutableListOf<Pair<CarId, Long>>()
     val deleted = mutableListOf<CarId>()
     val searchedQueries = mutableListOf<String>()
     var observeCarsCalls = 0
@@ -30,6 +31,7 @@ internal class FakeCarRepository(initial: List<Car>) : CarRepository {
     var deleteGate: CompletableDeferred<Unit>? = null
     var saveError: DataError? = null
     var deleteError: DataError? = null
+    var updateMileageError: DataError? = null
 
     override suspend fun create(draft: CarDraft): DataResult<CarId, DataError> {
         created.add(draft)
@@ -57,6 +59,15 @@ internal class FakeCarRepository(initial: List<Car>) : CarRepository {
         deleteError?.let { return DataResult.Failure(it) }
 
         cars.update { it - id }
+        return DataResult.Success(Unit)
+    }
+
+    override suspend fun updateMileage(id: CarId, mileage: Long): EmptyResult<DataError> {
+        updatedMileages.add(id to mileage)
+        updateMileageError?.let { return DataResult.Failure(it) }
+
+        val car = cars.value[id] ?: return DataResult.Failure(DataError.Local.Unknown)
+        cars.update { it + (id to car.copy(mileage = mileage)) }
         return DataResult.Success(Unit)
     }
 

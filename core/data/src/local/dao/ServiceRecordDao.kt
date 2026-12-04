@@ -37,7 +37,7 @@ abstract class ServiceRecordDao {
         record: ServiceRecordEntity,
         // null = leave the car as is
         newCarMileage: Long?,
-        newCarMileageAt: Long? = null
+        newCarMileageAt: Long?
     ) {
         insert(record)
         if (newCarMileage != null) {
@@ -52,7 +52,7 @@ abstract class ServiceRecordDao {
         recordUpdate: ServiceRecordUpdate,
         // null = leave the car as is
         newCarMileage: Long?,
-        newCarMileageAt: Long? = null
+        newCarMileageAt: Long?
     ) {
         update(recordUpdate)
         if (newCarMileage != null) {

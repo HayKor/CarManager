@@ -14,5 +14,6 @@ data class CarUpdate(
     val plate: String?,
     val mileage: Long,
     val photoUri: String?,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val mileageUpdatedAt: Long? = null
 )
