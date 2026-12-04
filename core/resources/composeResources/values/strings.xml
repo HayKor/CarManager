@@ -57,6 +57,9 @@
     <string name="unit_months">months</string>
     <string name="error_reminder_interval_required">Set at least one interval</string>
     <string name="error_reminder_interval_invalid">Enter a valid interval</string>
+    <string name="car_reminders_mode_default">Default</string>
+    <string name="car_reminders_mode_custom">Custom</string>
+    <string name="car_reminders_mode_off">Off</string>
 
     <!-- Car editor -->
     <string name="car_editor_title">Create or edit</string>

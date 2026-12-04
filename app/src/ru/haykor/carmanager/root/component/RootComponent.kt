@@ -8,6 +8,7 @@ import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.feature.car.component.CarComponent
 import ru.haykor.carmanager.feature.carEditor.component.CarEditorComponent
 import ru.haykor.carmanager.feature.main.component.MainComponent
+import ru.haykor.carmanager.feature.reminders.component.CarRemindersComponent
 import ru.haykor.carmanager.feature.serviceEditor.component.ServiceEditorComponent
 import ru.haykor.carmanager.photoviewer.component.PhotoViewerComponent
 
@@ -23,6 +24,7 @@ interface RootComponent : BackHandlerOwner {
         data class Car(val component: CarComponent) : Child
         data class CarEditor(val component: CarEditorComponent) : Child
         data class ServiceEditor(val component: ServiceEditorComponent) : Child
+        data class CarReminders(val component: CarRemindersComponent) : Child
 
         data class PhotoViewer(val component: PhotoViewerComponent) : Child
     }

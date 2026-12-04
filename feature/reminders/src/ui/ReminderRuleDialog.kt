@@ -36,6 +36,8 @@ fun ReminderRuleDialog(
     onIntervalMonthsChange: (String) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
+    fieldsEnabled: Boolean = true,
+    header: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalSpacing.current
@@ -45,6 +47,7 @@ fun ReminderRuleDialog(
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                header?.invoke()
                 FormTextField(
                     value = intervalKm,
                     onValueChange = onIntervalKmChange,
@@ -52,7 +55,7 @@ fun ReminderRuleDialog(
                     label = stringResource(Res.string.reminder_editor_km),
                     error = error,
                     suffix = stringResource(Res.string.unit_km),
-                    enabled = !isSaving,
+                    enabled = !isSaving && fieldsEnabled,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -62,7 +65,7 @@ fun ReminderRuleDialog(
                     onFocusLost = {},
                     label = stringResource(Res.string.reminder_editor_months),
                     suffix = stringResource(Res.string.unit_months),
-                    enabled = !isSaving,
+                    enabled = !isSaving && fieldsEnabled,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
                 )

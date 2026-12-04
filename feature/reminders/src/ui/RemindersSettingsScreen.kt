@@ -188,7 +188,7 @@ private fun ReminderRuleRow(row: CategoryRuleRow, enabled: Boolean, onEdit: () -
 }
 
 @Composable
-private fun intervalSummary(rule: ReminderRule?): String {
+internal fun intervalSummary(rule: ReminderRule?): String {
     val km = rule?.intervalKm
     val months = rule?.intervalMonths
     return when {
@@ -239,16 +239,16 @@ private fun ReminderRuleEditor(
     )
 }
 
-private fun ReminderRuleError.toMessageRes(): StringResource = when (this) {
+internal fun ReminderRuleError.toMessageRes(): StringResource = when (this) {
     ReminderRuleError.AtLeastOneIntervalRequired -> Res.string.error_reminder_interval_required
     ReminderRuleError.InvalidInterval -> Res.string.error_reminder_interval_invalid
     is ReminderRuleError.Data -> Res.string.error_unknown
 }
 
-private fun areNotificationsEnabled(context: Context): Boolean =
+internal fun areNotificationsEnabled(context: Context): Boolean =
     (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).areNotificationsEnabled()
 
-private fun shouldRequestNotificationPermission(context: Context, notificationsEnabled: Boolean): Boolean =
+internal fun shouldRequestNotificationPermission(context: Context, notificationsEnabled: Boolean): Boolean =
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         !notificationsEnabled &&
         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED

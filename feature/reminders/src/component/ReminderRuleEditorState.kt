@@ -16,7 +16,9 @@ data class ReminderRuleEditorState(
 data class ReminderIntervalInputs(val km: Long?, val months: Int?)
 
 /** Parses the fields as typed; range validation stays in [ru.haykor.carmanager.core.domain.usecase.SaveReminderRuleUseCase]. */
-fun ReminderRuleEditorState.toIntervalInputs(): ReminderIntervalInputs = ReminderIntervalInputs(
+fun ReminderRuleEditorState.toIntervalInputs(): ReminderIntervalInputs = parseIntervalInputs(intervalKm, intervalMonths)
+
+internal fun parseIntervalInputs(intervalKm: String, intervalMonths: String) = ReminderIntervalInputs(
     km = intervalKm.trim().takeIf(String::isNotEmpty)?.toLongOrNull(),
     months = intervalMonths.trim().takeIf(String::isNotEmpty)?.toIntOrNull()
 )
