@@ -739,6 +739,51 @@ class DefaultServiceEditorComponentTest {
     }
 
     @Test
+    fun `disabled car rule shows the settings hint`() = runTest(dispatcher) {
+        val overrideDate = expectedDueDate(0L, 24)
+        val record = editableRecord.copy(nextDueKm = 120_000, nextDueDate = overrideDate)
+        val records = FakeServiceRecordRepository(listOf(record), category)
+        val component = createComponent(
+            mode = EditorMode.Edit(record.id),
+            records = records,
+            rules = listOf(rule, rule.copy(carId = carId, enabled = false))
+        )
+
+        val state = component.state.value as Form
+        assertNull(state.nextDue.rule)
+        assertEquals("120000", state.input.nextDueKm)
+        assertEquals(overrideDate, state.input.nextDueDate)
+
+        component.accept(ServiceEditorIntent.SaveClicked)
+
+        val draft = records.updated.single().second
+        assertEquals(120_000L, draft.nextDueKm)
+        assertEquals(overrideDate, draft.nextDueDate)
+    }
+
+    @Test
+    fun `disabled category rule shows the settings hint`() = runTest(dispatcher) {
+        val component = createComponent(rules = listOf(rule.copy(enabled = false)))
+
+        val state = component.state.value as Form
+        assertNull(state.nextDue.rule)
+        assertEquals("", state.nextDue.kmText)
+        assertNull(state.nextDue.date)
+    }
+
+    @Test
+    fun `rule without intervals shows the settings hint`() = runTest(dispatcher) {
+        val component = createComponent(
+            rules = listOf(rule.copy(intervalKm = null, intervalMonths = null))
+        )
+
+        val state = component.state.value as Form
+        assertNull(state.nextDue.rule)
+        assertEquals("", state.nextDue.kmText)
+        assertNull(state.nextDue.date)
+    }
+
+    @Test
     fun `save requests an immediate reminder check`() = runTest(dispatcher) {
         val component = createComponent()
 

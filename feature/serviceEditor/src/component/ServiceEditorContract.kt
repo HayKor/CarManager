@@ -251,7 +251,12 @@ private fun ServiceRecordFormInput.change(field: RecordField, value: String) = w
 }
 
 private fun ServiceRecordFormInput.resolveNextDue(rules: List<ReminderRule>): NextDueState =
-    NextDueState(rule = ReminderCalculator.resolveRule(categoryId, carId, rules)).withDisplayOf(this)
+    NextDueState(rule = ReminderCalculator.resolveRule(categoryId, carId, rules)?.takeIf { it.isActive })
+        .withDisplayOf(this)
+
+/** resolveRule returns disabled rules too; only an enabled rule with an interval is usable. */
+private val ReminderRule.isActive: Boolean
+    get() = enabled && (intervalKm != null || intervalMonths != null)
 
 /**
  * Recomputes the display values for untouched dimensions from the active rule. A dimension the
