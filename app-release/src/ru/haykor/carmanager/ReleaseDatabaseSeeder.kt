@@ -6,7 +6,6 @@ import dev.zacsweers.metro.Inject
 import ru.haykor.carmanager.core.common.StartupTask
 import ru.haykor.carmanager.core.data.local.dao.ReminderRuleDao
 import ru.haykor.carmanager.core.data.local.dao.ServiceCategoryDao
-import ru.haykor.carmanager.core.data.local.entity.reminder.ReminderCategoryRuleEntity
 import ru.haykor.carmanager.core.data.local.entity.service.ServiceCategoryEntity
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
 
@@ -20,17 +19,7 @@ class ReleaseDatabaseSeeder(private val categoryDao: ServiceCategoryDao, private
             categoryDao.insertAll(defaultCategories())
         }
         val categories = categoryDao.getAll().associateBy { it.name }
-        ReminderDefaults.categoryRules.forEach { (name, interval) ->
-            val category = categories[name] ?: return@forEach
-            ruleDao.insertCategoryIfAbsent(
-                ReminderCategoryRuleEntity(
-                    categoryId = category.id,
-                    intervalKm = interval.intervalKm,
-                    intervalMonths = interval.intervalMonths,
-                    enabled = true
-                )
-            )
-        }
+        seedDefaultReminderRules(ruleDao, categories)
     }
 
     private fun defaultCategories() = listOf(

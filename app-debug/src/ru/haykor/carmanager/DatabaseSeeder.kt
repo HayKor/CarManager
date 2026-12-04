@@ -9,7 +9,6 @@ import ru.haykor.carmanager.core.data.local.dao.ReminderRuleDao
 import ru.haykor.carmanager.core.data.local.dao.ServiceCategoryDao
 import ru.haykor.carmanager.core.data.local.dao.ServiceRecordDao
 import ru.haykor.carmanager.core.data.local.entity.car.CarEntity
-import ru.haykor.carmanager.core.data.local.entity.reminder.ReminderCategoryRuleEntity
 import ru.haykor.carmanager.core.data.local.entity.service.ServiceCategoryEntity
 import ru.haykor.carmanager.core.data.local.entity.service.ServiceRecordEntity
 import ru.haykor.carmanager.core.domain.CarId
@@ -36,7 +35,7 @@ class DatabaseSeeder(
             categoryDao.insertAll(defaultCategories())
         }
         val categories = categoryDao.getAll().associateBy { it.name }
-        seedDefaultRules(categories)
+        seedDefaultReminderRules(ruleDao, categories)
 
         if (carDao.hasAny()) return
 
@@ -277,18 +276,4 @@ class DatabaseSeeder(
         ServiceCategoryEntity(id = ServiceCategoryId.random(), name = "Brake Service"),
         ServiceCategoryEntity(id = ServiceCategoryId.random(), name = "Repair")
     )
-
-    private suspend fun seedDefaultRules(categories: Map<String, ServiceCategoryEntity>) {
-        ReminderDefaults.categoryRules.forEach { (name, interval) ->
-            val category = categories[name] ?: return@forEach
-            ruleDao.insertCategoryIfAbsent(
-                ReminderCategoryRuleEntity(
-                    categoryId = category.id,
-                    intervalKm = interval.intervalKm,
-                    intervalMonths = interval.intervalMonths,
-                    enabled = true
-                )
-            )
-        }
-    }
 }
