@@ -17,6 +17,7 @@ import ru.haykor.carmanager.feature.carEditor.component.CarEditorComponent
 import ru.haykor.carmanager.feature.garage.component.GarageComponent
 import ru.haykor.carmanager.feature.main.component.MainComponent
 import ru.haykor.carmanager.feature.main.component.MainTab
+import ru.haykor.carmanager.feature.reminders.component.RemindersSettingsComponent
 import ru.haykor.carmanager.feature.search.component.SearchComponent
 import ru.haykor.carmanager.feature.serviceEditor.component.ServiceEditorComponent
 import ru.haykor.carmanager.photoviewer.component.PhotoViewerComponent
@@ -26,6 +27,7 @@ class DefaultRootComponent(
     private val mainFactory: MainComponent.Factory,
     private val garageFactory: GarageComponent.Factory,
     private val searchFactory: SearchComponent.Factory,
+    private val remindersSettingsFactory: RemindersSettingsComponent.Factory,
     private val carFactory: CarComponent.Factory,
     private val carEditorFactory: CarEditorComponent.Factory,
     private val serviceEditorFactory: ServiceEditorComponent.Factory,
@@ -102,7 +104,8 @@ class DefaultRootComponent(
                         onOpenCar = { id -> navigation.pushNew(Config.Car(id)) },
                         onOpenRecord = { id -> navigation.pushNew(Config.ServiceEditor(EditorMode.Edit(id))) }
                     )
-                }
+                },
+                settings = { c -> remindersSettingsFactory.create(c) }
             )
         )
 
@@ -168,6 +171,7 @@ class DefaultRootComponentFactory(
     private val mainFactory: MainComponent.Factory,
     private val garageFactory: GarageComponent.Factory,
     private val searchFactory: SearchComponent.Factory,
+    private val remindersSettingsFactory: RemindersSettingsComponent.Factory,
     private val carFactory: CarComponent.Factory,
     private val carEditorFactory: CarEditorComponent.Factory,
     private val serviceEditorFactory: ServiceEditorComponent.Factory,
@@ -178,6 +182,7 @@ class DefaultRootComponentFactory(
         mainFactory = mainFactory,
         garageFactory = garageFactory,
         searchFactory = searchFactory,
+        remindersSettingsFactory = remindersSettingsFactory,
         carFactory = carFactory,
         carEditorFactory = carEditorFactory,
         serviceEditorFactory = serviceEditorFactory,

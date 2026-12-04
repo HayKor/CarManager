@@ -13,6 +13,7 @@ dependencies:
   - //feature/car: exported
   - //feature/carEditor: exported
   - //feature/garage: exported
+  - //feature/reminders: exported
   - //feature/serviceEditor: exported
   - //feature/search: exported
   # libs

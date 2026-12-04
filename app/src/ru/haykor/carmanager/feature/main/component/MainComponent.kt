@@ -4,11 +4,13 @@ import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.router.pages.ChildPages
 import com.arkivanov.decompose.value.Value
 import ru.haykor.carmanager.feature.garage.component.GarageComponent
+import ru.haykor.carmanager.feature.reminders.component.RemindersSettingsComponent
 import ru.haykor.carmanager.feature.search.component.SearchComponent
 
 enum class MainTab {
     Garage,
-    Search
+    Search,
+    Settings
 }
 
 interface MainComponent {
@@ -27,13 +29,18 @@ interface MainComponent {
         data class Search(val component: SearchComponent) : Child {
             override val tab = MainTab.Search
         }
+
+        data class Settings(val component: RemindersSettingsComponent) : Child {
+            override val tab = MainTab.Settings
+        }
     }
 
     fun interface Factory {
         fun create(
             ctx: ComponentContext,
             garage: (ComponentContext) -> GarageComponent,
-            search: (ComponentContext) -> SearchComponent
+            search: (ComponentContext) -> SearchComponent,
+            settings: (ComponentContext) -> RemindersSettingsComponent
         ): MainComponent
     }
 }

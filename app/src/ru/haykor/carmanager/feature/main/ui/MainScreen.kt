@@ -23,11 +23,14 @@ import ru.haykor.carmanager.core.ui.transitionAnimation
 import ru.haykor.carmanager.feature.garage.ui.GarageScreen
 import ru.haykor.carmanager.feature.main.component.MainComponent
 import ru.haykor.carmanager.feature.main.component.MainTab
+import ru.haykor.carmanager.feature.reminders.ui.RemindersSettingsScreen
 import ru.haykor.carmanager.feature.search.ui.SearchScreen
 import ru.haykor.carmanager.garage_home
 import ru.haykor.carmanager.search
 import ru.haykor.carmanager.title_garage
 import ru.haykor.carmanager.title_search
+import ru.haykor.carmanager.title_settings
+import ru.haykor.carmanager.tune
 
 @Composable
 fun MainScreen(component: MainComponent, modifier: Modifier = Modifier) {
@@ -70,6 +73,10 @@ fun MainScreen(component: MainComponent, modifier: Modifier = Modifier) {
                 is MainComponent.Child.Search -> {
                     SearchScreen(child.component)
                 }
+
+                is MainComponent.Child.Settings -> {
+                    RemindersSettingsScreen(child.component)
+                }
             }
         }
     }
@@ -90,6 +97,12 @@ internal val topLevelDestinations: List<TopLevelDestination>
             tab = MainTab.Search,
             title = Res.string.title_search,
             icon = Res.drawable.search
+        ),
+
+        TopLevelDestination(
+            tab = MainTab.Settings,
+            title = Res.string.title_settings,
+            icon = Res.drawable.tune
         )
     )
 
