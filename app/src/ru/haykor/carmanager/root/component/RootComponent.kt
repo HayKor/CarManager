@@ -4,6 +4,7 @@ import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.backhandler.BackHandlerOwner
+import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.feature.car.component.CarComponent
 import ru.haykor.carmanager.feature.carEditor.component.CarEditorComponent
 import ru.haykor.carmanager.feature.main.component.MainComponent
@@ -14,6 +15,8 @@ interface RootComponent : BackHandlerOwner {
     val childStack: Value<ChildStack<*, Child>>
 
     fun onBack()
+
+    fun openCar(carId: CarId)
 
     sealed interface Child {
         data class Main(val component: MainComponent) : Child

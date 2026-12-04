@@ -67,6 +67,12 @@ class DefaultRootComponent(
         navigation.pop()
     }
 
+    override fun openCar(carId: CarId) {
+        if (childStack.value.active.configuration == Config.Car(carId)) return
+        navigation.popWhile { it !is Config.Main }
+        navigation.pushNew(Config.Car(carId))
+    }
+
     private fun activeMain(): MainComponent? =
         (childStack.value.active.instance as? RootComponent.Child.Main)?.component
 

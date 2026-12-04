@@ -125,4 +125,18 @@
     <string name="mileage_conflict_text">Current car's mileage is %1$s, record's is %2$s. Do you want to update car's mileage to %2$s or keep it?</string>
     <string name="keep">Keep</string>
     <string name="update">Update</string>
+
+    <!-- Reminders -->
+    <string name="reminders_notification_channel_name">Service reminders</string>
+    <string name="reminders_notification_channel_description">Notifications about upcoming and overdue car service</string>
+    <string name="reminders_snooze">Snooze 7 days</string>
+    <string name="reminders_status_soon">Soon</string>
+    <string name="reminders_status_overdue">Overdue</string>
+    <string name="reminders_km_left">%1$d km left</string>
+    <string name="reminders_days_left">%1$d days left</string>
+    <string name="reminders_km_overdue">%1$d km overdue</string>
+    <string name="reminders_days_overdue">%1$d days overdue</string>
+    <string name="reminders_estimated">estimated</string>
+    <string name="reminders_notification_item">%1$s: %2$s</string>
+    <string name="reminders_notification_more">+%1$d more</string>
 </resources>
