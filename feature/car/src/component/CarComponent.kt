@@ -20,7 +20,8 @@ interface CarComponent {
             onBack: () -> Unit,
             onOpenEdit: () -> Unit,
             onOpenRecord: (ServiceRecordId) -> Unit,
-            onOpenCreateRecord: () -> Unit
+            onOpenCreateRecord: () -> Unit,
+            onOpenReminderRules: () -> Unit
         ): CarComponent
     }
 }

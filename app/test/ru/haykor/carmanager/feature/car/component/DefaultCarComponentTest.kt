@@ -18,13 +18,21 @@ import org.junit.Test
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.error.DataError
 import ru.haykor.carmanager.core.domain.fixtures.FakeCarRepository
+import ru.haykor.carmanager.core.domain.fixtures.FakeReminderRuleRepository
+import ru.haykor.carmanager.core.domain.fixtures.FakeReminderScheduler
+import ru.haykor.carmanager.core.domain.fixtures.FakeServiceCategoryRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeServiceRecordRepository
 import ru.haykor.carmanager.core.domain.fixtures.aCar
 import ru.haykor.carmanager.core.domain.fixtures.aCategory
 import ru.haykor.carmanager.core.domain.fixtures.aRecord
+import ru.haykor.carmanager.core.domain.fixtures.clock
+import ru.haykor.carmanager.core.domain.model.ReminderRule
 import ru.haykor.carmanager.core.domain.usecase.DeleteCarUseCase
+import ru.haykor.carmanager.core.domain.usecase.ObserveCarRemindersUseCase
+import ru.haykor.carmanager.core.domain.usecase.UpdateCarMileageUseCase
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DefaultCarComponentTest {
@@ -33,11 +41,14 @@ class DefaultCarComponentTest {
     private val carRepository = FakeCarRepository(listOf(defaultCar))
     private val recordRepository = FakeServiceRecordRepository(listOf(defaultRecord), defaultCategory)
     private val deleteCar = DeleteCarUseCase(carRepository)
+    private val scheduler = FakeReminderScheduler()
+    private lateinit var ruleRepository: FakeReminderRuleRepository
     private var closeCount: Int = 0
 
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
+        ruleRepository = FakeReminderRuleRepository()
     }
 
     @After
@@ -129,22 +140,105 @@ class DefaultCarComponentTest {
         assertEquals(listOf<CarEvent>(CarEvent.DeleteFailed(dataError)), events)
     }
 
-    private fun createComponent(id: CarId = defaultCar.id, lifecycleRegistry: LifecycleRegistry = LifecycleRegistry()) =
-        DefaultCarComponent(
-            componentContext = DefaultComponentContext(lifecycleRegistry),
-            carRepository = carRepository,
-            recordRepository = recordRepository,
-            deleteCar = deleteCar,
-            id = id,
-            onBack = { closeCount++ },
-            onOpenEdit = {},
-            onOpenRecord = {},
-            onOpenCreateRecord = {}
-        )
+    @Test
+    fun `reminders flow renders active statuses`() = runTest(dispatcher) {
+        ruleRepository.emit(listOf(defaultRule))
+        val component = createComponent()
+
+        val section = component.state.value.remindersSection
+        assertIs<RemindersSection.Loaded>(section)
+        assertEquals(1, section.items.size)
+        assertEquals(defaultCategory, section.items.single().category)
+    }
+
+    @Test
+    fun `empty reminders leave the block hidden`() = runTest(dispatcher) {
+        val component = createComponent()
+
+        val section = component.state.value.remindersSection
+        assertIs<RemindersSection.Loaded>(section)
+        assertTrue(section.items.isEmpty())
+    }
+
+    @Test
+    fun `mileage dialog saves and requests an immediate check`() = runTest(dispatcher) {
+        val component = createComponent()
+        component.run {
+            accept(CarIntent.UpdateMileageClicked)
+            accept(CarIntent.MileageChanged(" 130000 "))
+            accept(CarIntent.MileageSaveClicked)
+        }
+
+        assertEquals(listOf(defaultCar.id to 130_000L), carRepository.updatedMileages)
+        assertEquals(1, scheduler.immediateChecks)
+        assertIs<MileageDialog.Hidden>(component.state.value.mileageDialog)
+        val carSection = component.state.value.carSection
+        assertIs<CarSection.Loaded>(carSection)
+        assertEquals(130_000L, carSection.car.mileage)
+    }
+
+    @Test
+    fun `invalid mileage shows an error and does not call the use case`() = runTest(dispatcher) {
+        val component = createComponent()
+        component.run {
+            accept(CarIntent.UpdateMileageClicked)
+            accept(CarIntent.MileageChanged("10 000 000"))
+            accept(CarIntent.MileageSaveClicked)
+        }
+
+        val dialog = component.state.value.mileageDialog
+        assertIs<MileageDialog.Editing>(dialog)
+        assertTrue(dialog.error)
+        assertTrue(carRepository.updatedMileages.isEmpty())
+        assertEquals(0, scheduler.immediateChecks)
+    }
+
+    @Test
+    fun `reminder rules intent calls the callback`() = runTest(dispatcher) {
+        var calls = 0
+        val component = createComponent(onOpenReminderRules = { calls++ })
+
+        component.accept(CarIntent.ReminderRulesClicked)
+
+        assertEquals(1, calls)
+    }
+
+    private fun createComponent(
+        id: CarId = defaultCar.id,
+        lifecycleRegistry: LifecycleRegistry = LifecycleRegistry(),
+        onOpenReminderRules: () -> Unit = {}
+    ) = DefaultCarComponent(
+        componentContext = DefaultComponentContext(lifecycleRegistry),
+        carRepository = carRepository,
+        recordRepository = recordRepository,
+        deleteCar = deleteCar,
+        observeCarReminders = ObserveCarRemindersUseCase(
+            cars = carRepository,
+            records = recordRepository,
+            categories = FakeServiceCategoryRepository(listOf(defaultCategory)),
+            rules = ruleRepository,
+            clock = clock
+        ),
+        updateMileage = UpdateCarMileageUseCase(carRepository),
+        scheduler = scheduler,
+        id = id,
+        onBack = { closeCount++ },
+        onOpenEdit = {},
+        onOpenRecord = {},
+        onOpenCreateRecord = {},
+        onOpenReminderRules = onOpenReminderRules
+    )
 
     private companion object {
         val defaultCar = aCar()
         val defaultCategory = aCategory()
-        val defaultRecord = aRecord(carId = defaultCar.id)
+        val defaultRecord = aRecord(carId = defaultCar.id, categoryId = defaultCategory.id)
+        val defaultRule = ReminderRule(
+            categoryId = defaultCategory.id,
+            carId = null,
+            intervalKm = 10_000,
+            intervalMonths = null,
+            enabled = true
+        )
     }
 }

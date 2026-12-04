@@ -20,6 +20,7 @@ import ru.haykor.carmanager.core.domain.CarParseResult
 import ru.haykor.carmanager.core.domain.mapper.toFormInput
 import ru.haykor.carmanager.core.domain.model.CarDraft
 import ru.haykor.carmanager.core.domain.repository.CarRepository
+import ru.haykor.carmanager.core.domain.repository.ReminderScheduler
 import ru.haykor.carmanager.core.presentation.component.createComponentScope
 import ru.haykor.carmanager.core.result.DataResult
 
@@ -28,6 +29,7 @@ class DefaultCarEditorComponent(
     override val id: CarId?,
     private val carRepository: CarRepository,
     private val parser: CarDraftParser,
+    private val scheduler: ReminderScheduler,
     private val onBack: () -> Unit
 ) : CarEditorComponent,
     ComponentContext by componentContext {
@@ -147,6 +149,7 @@ class DefaultCarEditorComponent(
                 }
 
                 is DataResult.Success -> {
+                    scheduler.requestImmediateCheck()
                     exit()
                 }
             }
@@ -158,6 +161,7 @@ class DefaultCarEditorComponent(
                 }
 
                 is DataResult.Success -> {
+                    scheduler.requestImmediateCheck()
                     exit()
                 }
             }
@@ -184,14 +188,18 @@ class DefaultCarEditorComponent(
 
 @ContributesBinding(AppScope::class)
 @Inject
-class DefaultCarEditorComponentFactory(private val carRepository: CarRepository, private val parser: CarDraftParser) :
-    CarEditorComponent.Factory {
+class DefaultCarEditorComponentFactory(
+    private val carRepository: CarRepository,
+    private val parser: CarDraftParser,
+    private val scheduler: ReminderScheduler
+) : CarEditorComponent.Factory {
 
     override fun create(ctx: ComponentContext, id: CarId?, onBack: () -> Unit) = DefaultCarEditorComponent(
         componentContext = ctx,
         id = id,
         carRepository = carRepository,
         parser = parser,
+        scheduler = scheduler,
         onBack = onBack
     )
 }

@@ -156,6 +156,10 @@
     <string name="reminders_km_overdue">%1$d km overdue</string>
     <string name="reminders_days_overdue">%1$d days overdue</string>
     <string name="reminders_estimated">estimated</string>
+    <string name="reminders_estimated_marker">≈ estimated</string>
+    <string name="reminders_status_ok">OK</string>
+    <string name="reminders_edit_rules">Edit rules</string>
+    <string name="reminders_update_mileage_title">Update mileage</string>
     <string name="reminders_notification_item">%1$s: %2$s</string>
     <string name="reminders_notification_more">+%1$d more</string>
 </resources>

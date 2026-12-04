@@ -15,10 +15,15 @@ import kotlinx.coroutines.launch
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.repository.CarRepository
+import ru.haykor.carmanager.core.domain.repository.ReminderScheduler
 import ru.haykor.carmanager.core.domain.repository.ServiceRecordRepository
 import ru.haykor.carmanager.core.domain.usecase.DeleteCarUseCase
+import ru.haykor.carmanager.core.domain.usecase.ObserveCarRemindersUseCase
+import ru.haykor.carmanager.core.domain.usecase.UpdateCarMileageUseCase
 import ru.haykor.carmanager.core.presentation.component.createComponentScope
 import ru.haykor.carmanager.core.result.DataResult
+
+private const val MAX_MILEAGE = 9_999_999L
 
 class DefaultCarComponent(
     componentContext: ComponentContext,
@@ -26,10 +31,14 @@ class DefaultCarComponent(
     private val carRepository: CarRepository,
     private val recordRepository: ServiceRecordRepository,
     private val deleteCar: DeleteCarUseCase,
+    private val observeCarReminders: ObserveCarRemindersUseCase,
+    private val updateMileage: UpdateCarMileageUseCase,
+    private val scheduler: ReminderScheduler,
     private val onBack: () -> Unit,
     private val onOpenEdit: () -> Unit,
     private val onOpenRecord: (ServiceRecordId) -> Unit,
-    private val onOpenCreateRecord: () -> Unit
+    private val onOpenCreateRecord: () -> Unit,
+    private val onOpenReminderRules: () -> Unit
 ) : CarComponent,
     ComponentContext by componentContext {
 
@@ -49,6 +58,24 @@ class DefaultCarComponent(
         CarIntent.CreateRecordClicked -> onOpenCreateRecord()
 
         is CarIntent.RecordClicked -> onOpenRecord(intent.recordId)
+
+        CarIntent.ReminderRulesClicked -> onOpenReminderRules()
+
+        CarIntent.UpdateMileageClicked -> {
+            reduce(CarMutation.ShowMileageDialog)
+        }
+
+        is CarIntent.MileageChanged -> {
+            reduce(CarMutation.MileageChanged(intent.value))
+        }
+
+        CarIntent.MileageSaveClicked -> {
+            saveMileage()
+        }
+
+        CarIntent.MileageDialogDismissed -> {
+            reduce(CarMutation.HideMileageDialog)
+        }
 
         CarIntent.DeleteClicked -> {
             reduce(CarMutation.SetShowDialog(true))
@@ -73,9 +100,34 @@ class DefaultCarComponent(
                 carRepository.observeCar(id).map { car ->
                     if (car == null) CarMutation.CarNotFound else CarMutation.CarLoaded(car)
                 },
-                recordRepository.observeByCar(id).map(CarMutation::RecordsLoaded)
+                recordRepository.observeByCar(id).map(CarMutation::RecordsLoaded),
+                observeCarReminders(id).map(CarMutation::RemindersLoaded)
             ).collect { mutation ->
                 reduce(mutation)
+            }
+        }
+    }
+
+    private fun saveMileage() {
+        val dialog = state.value.mileageDialog as? MileageDialog.Editing ?: return
+        val value = dialog.value.trim().toLongOrNull()
+        if (value == null || value !in 0..MAX_MILEAGE) {
+            reduce(CarMutation.MileageError)
+            return
+        }
+
+        reduce(CarMutation.MileageSaving)
+        scope.launch {
+            when (updateMileage(id, value)) {
+                is DataResult.Success -> {
+                    scheduler.requestImmediateCheck()
+                    reduce(CarMutation.HideMileageDialog)
+                }
+
+                is DataResult.Failure -> {
+                    reduce(CarMutation.MileageChanged(dialog.value))
+                    reduce(CarMutation.MileageError)
+                }
             }
         }
     }
@@ -111,7 +163,10 @@ class DefaultCarComponent(
 class DefaultCarComponentFactory(
     private val carRepository: CarRepository,
     private val recordRepository: ServiceRecordRepository,
-    private val deleteCar: DeleteCarUseCase
+    private val deleteCar: DeleteCarUseCase,
+    private val observeCarReminders: ObserveCarRemindersUseCase,
+    private val updateMileage: UpdateCarMileageUseCase,
+    private val scheduler: ReminderScheduler
 ) : CarComponent.Factory {
 
     override fun create(
@@ -120,16 +175,21 @@ class DefaultCarComponentFactory(
         onBack: () -> Unit,
         onOpenEdit: () -> Unit,
         onOpenRecord: (ServiceRecordId) -> Unit,
-        onOpenCreateRecord: () -> Unit
+        onOpenCreateRecord: () -> Unit,
+        onOpenReminderRules: () -> Unit
     ): CarComponent = DefaultCarComponent(
         ctx,
         carId,
         carRepository,
         recordRepository,
         deleteCar,
+        observeCarReminders,
+        updateMileage,
+        scheduler,
         onBack,
         onOpenEdit,
         onOpenRecord,
-        onOpenCreateRecord
+        onOpenCreateRecord,
+        onOpenReminderRules
     )
 }
