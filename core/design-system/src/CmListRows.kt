@@ -19,6 +19,22 @@ val CmSegmentedGap: Dp = ListItemDefaults.SegmentedGap
 @Composable
 fun cmSegmentShape(index: Int, count: Int): Shape = ListItemDefaults.segmentedShapes(index = index, count = count).shape
 
+@Composable
+fun <T> CmSegmentedColumn(
+    items: List<T>,
+    modifier: Modifier = Modifier,
+    itemContent: @Composable (item: T, shape: Shape) -> Unit
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(CmSegmentedGap),
+        modifier = modifier
+    ) {
+        items.forEachIndexed { index, item ->
+            itemContent(item, cmSegmentShape(index = index, count = items.size))
+        }
+    }
+}
+
 /* A row that opens another page */
 @Composable
 fun CmNavRow(
