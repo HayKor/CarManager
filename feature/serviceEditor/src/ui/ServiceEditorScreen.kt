@@ -301,8 +301,10 @@ private fun NextDueSection(form: Form, onIntent: (ServiceEditorIntent) -> Unit, 
                     return@Column
                 }
 
-                val numberFormat = remember { NumberFormat.getIntegerInstance() }
-                val dateFormat = remember { SimpleDateFormat("d MMM", Locale.getDefault()) }
+                val locale = Locale.getDefault()
+                val zone = TimeZone.getDefault()
+                val numberFormat = remember(locale) { NumberFormat.getIntegerInstance(locale) }
+                val dateFormat = remember(locale, zone) { SimpleDateFormat("d MMM", locale).apply { timeZone = zone } }
                 val summary = listOfNotNull(
                     nextDue.kmText.toLongOrNull()
                         ?.let { stringResource(Res.string.mileage_km, numberFormat.format(it)) },
@@ -620,8 +622,10 @@ private fun CategoryPicker(
 @Composable
 private fun DatePickerField(date: Long, enabled: Boolean, label: String, onDatePicked: (Long) -> Unit) {
     var showDatePicker by remember { mutableStateOf(false) }
-    val formattedDate = remember(date) {
-        DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault()).format(Date(date))
+    val locale = Locale.getDefault()
+    val zone = TimeZone.getDefault()
+    val formattedDate = remember(date, locale, zone) {
+        DateFormat.getDateInstance(DateFormat.MEDIUM, locale).apply { timeZone = zone }.format(Date(date))
     }
 
     OutlinedTextField(
