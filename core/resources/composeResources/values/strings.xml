@@ -160,6 +160,7 @@
     <string name="reminders_notification_channel_name">Service reminders</string>
     <string name="reminders_notification_channel_description">Notifications about upcoming and overdue car service</string>
     <string name="reminders_snooze">Snooze 7 days</string>
+    <string name="reminders_snoozed_until">Snoozed until %1$s</string>
     <string name="reminders_status_soon">Soon</string>
     <string name="reminders_status_overdue">Overdue</string>
     <string name="reminders_km_left">%1$s km left</string>

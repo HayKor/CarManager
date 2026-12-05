@@ -189,10 +189,7 @@ internal fun CarContent(carId: CarId, state: CarState, onIntent: (CarIntent) -> 
 
             is CarSection.Loaded -> CarDetails(
                 car = carSection.car,
-                recordsSection = state.recordsSection,
-                remindersSection = state.remindersSection,
-                mileageDialog = state.mileageDialog,
-                isShowDialog = state.isShowDialog,
+                state = state,
                 onIntent = onIntent,
                 modifier = Modifier.padding(innerPadding)
             )
@@ -201,23 +198,15 @@ internal fun CarContent(carId: CarId, state: CarState, onIntent: (CarIntent) -> 
 }
 
 @Composable
-private fun CarDetails(
-    car: Car,
-    recordsSection: RecordsSection,
-    remindersSection: RemindersSection,
-    mileageDialog: MileageDialog,
-    isShowDialog: Boolean,
-    onIntent: (CarIntent) -> Unit,
-    modifier: Modifier = Modifier
-) {
+private fun CarDetails(car: Car, state: CarState, onIntent: (CarIntent) -> Unit, modifier: Modifier = Modifier) {
     val spacing = LocalSpacing.current
     DeleteDialog(
-        isShow = isShowDialog,
+        isShow = state.isShowDialog,
         onDismiss = { onIntent(CarIntent.DeleteDismissed) },
         onConfirm = { onIntent(CarIntent.DeleteConfirmed) }
     )
     MileageEditDialog(
-        dialog = mileageDialog,
+        dialog = state.mileageDialog,
         onValueChange = { onIntent(CarIntent.MileageChanged(it)) },
         onSave = { onIntent(CarIntent.MileageSaveClicked) },
         onDismiss = { onIntent(CarIntent.MileageDialogDismissed) }
@@ -243,20 +232,17 @@ private fun CarDetails(
             item(key = "details") { CarDetailsCard(car) }
         }
 
-        remindersDetails(
-            remindersSection = remindersSection,
-            onOpenRules = { onIntent(CarIntent.ReminderRulesClicked) }
-        )
+        remindersDetails(state, onIntent)
 
         recordsDetails(
-            recordsSection = recordsSection,
+            recordsSection = state.recordsSection,
             onRecordClick = { onIntent(CarIntent.RecordClicked(it)) }
         )
     }
 }
 
-private fun LazyListScope.remindersDetails(remindersSection: RemindersSection, onOpenRules: () -> Unit) {
-    val loaded = remindersSection as? RemindersSection.Loaded ?: return
+private fun LazyListScope.remindersDetails(state: CarState, onIntent: (CarIntent) -> Unit) {
+    val loaded = state.remindersSection as? RemindersSection.Loaded ?: return
     if (loaded.items.isEmpty()) return
 
     item(key = "reminders_header") {
@@ -268,7 +254,7 @@ private fun LazyListScope.remindersDetails(remindersSection: RemindersSection, o
                 text = stringResource(Res.string.settings_section_reminders),
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = onOpenRules) {
+            TextButton(onClick = { onIntent(CarIntent.ReminderRulesClicked) }) {
                 Text(stringResource(Res.string.reminders_edit_rules))
             }
         }
@@ -280,6 +266,30 @@ private fun LazyListScope.remindersDetails(remindersSection: RemindersSection, o
             shape = cmSegmentShape(index, loaded.items.size),
             modifier = Modifier.padding(bottom = CmSegmentedGap)
         )
+    }
+
+    val snoozedUntil = state.snoozedUntil
+    if (snoozedUntil != null || loaded.items.any { it.level != ReminderLevel.OK }) {
+        item(key = "reminders_snooze") {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                if (snoozedUntil != null) {
+                    val spacing = LocalSpacing.current
+                    Text(
+                        text = stringResource(Res.string.reminders_snoozed_until, formatDate(snoozedUntil)),
+                        modifier = Modifier.padding(horizontal = spacing.md, vertical = spacing.sm),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                } else {
+                    TextButton(
+                        onClick = { onIntent(CarIntent.SnoozeClicked) },
+                        enabled = !state.isSnoozing
+                    ) {
+                        Text(stringResource(Res.string.reminders_snooze))
+                    }
+                }
+            }
+        }
     }
 }
 
