@@ -7,3 +7,8 @@ fun ServiceCategoryEntity.toDomain() = ServiceCategory(
     id = id,
     name = name
 )
+
+fun ServiceCategory.toEntity() = ServiceCategoryEntity(
+    id = id,
+    name = name
+)
