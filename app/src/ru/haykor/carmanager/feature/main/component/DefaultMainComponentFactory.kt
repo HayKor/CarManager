@@ -14,11 +14,13 @@ class DefaultMainComponentFactory : MainComponent.Factory {
         ctx: ComponentContext,
         garage: (ComponentContext) -> GarageComponent,
         search: (ComponentContext) -> SearchComponent,
-        onOpenReminderRules: () -> Unit
+        onOpenReminderRules: () -> Unit,
+        onOpenCategories: () -> Unit
     ): MainComponent = DefaultMainComponent(
         componentContext = ctx,
         garage = garage,
         search = search,
-        onOpenReminderRules = onOpenReminderRules
+        onOpenReminderRules = onOpenReminderRules,
+        onOpenCategories = onOpenCategories
     )
 }

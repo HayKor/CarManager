@@ -64,7 +64,8 @@ class DefaultMainComponentTest {
                         override fun accept(intent: SearchIntent) = Unit
                     }
                 },
-                onOpenReminderRules = {}
+                onOpenReminderRules = {},
+                onOpenCategories = {}
             )
             val garage = assertIs<MainComponent.Child.Garage>(main.pages.value.items.first().instance).component
             garage.accept(GarageIntent.QueryChanged("Nissan"))

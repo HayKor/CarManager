@@ -16,7 +16,8 @@ class DefaultMainComponent(
     componentContext: ComponentContext,
     private val garage: (ComponentContext) -> GarageComponent,
     private val search: (ComponentContext) -> SearchComponent,
-    private val onOpenReminderRules: () -> Unit
+    private val onOpenReminderRules: () -> Unit,
+    private val onOpenCategories: () -> Unit
 ) : MainComponent,
     ComponentContext by componentContext {
 
@@ -59,7 +60,7 @@ class DefaultMainComponent(
     private fun child(config: Config, ctx: ComponentContext) = when (config) {
         Config.Garage -> MainComponent.Child.Garage(garage(ctx))
         Config.Search -> MainComponent.Child.Search(search(ctx))
-        Config.Settings -> MainComponent.Child.Settings(onOpenReminderRules)
+        Config.Settings -> MainComponent.Child.Settings(onOpenReminderRules, onOpenCategories)
     }
 
     private fun MainTab.toConfig() = when (this) {

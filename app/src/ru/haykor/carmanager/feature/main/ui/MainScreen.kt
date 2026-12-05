@@ -25,7 +25,6 @@ import ru.haykor.carmanager.core.ui.transitionAnimation
 import ru.haykor.carmanager.feature.garage.ui.GarageScreen
 import ru.haykor.carmanager.feature.main.component.MainComponent
 import ru.haykor.carmanager.feature.main.component.MainTab
-import ru.haykor.carmanager.feature.reminders.ui.ReminderRulesSettingsSection
 import ru.haykor.carmanager.feature.search.ui.SearchScreen
 import ru.haykor.carmanager.garage_home
 import ru.haykor.carmanager.search
@@ -75,9 +74,12 @@ fun MainScreen(component: MainComponent, modifier: Modifier = Modifier) {
 
                     is MainComponent.Child.Search -> SearchScreen(child.component)
 
-                    is MainComponent.Child.Settings -> ReminderRulesSettingsSection(
+                    is MainComponent.Child.Settings -> SettingsTab(
                         onOpenReminderRules = child.onOpenReminderRules,
-                        modifier = Modifier.fillMaxSize().statusBarsPadding()
+                        onOpenCategories = child.onOpenCategories,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .statusBarsPadding()
                     )
                 }
             }
@@ -112,7 +114,9 @@ internal val topLevelDestinations: List<TopLevelDestination>
 @Composable
 internal fun AppBottomBar(selected: MainTab, onClick: (MainTab) -> Unit, modifier: Modifier = Modifier) {
     NavigationBar(
-        modifier = modifier.aboveSharedElements(CmZIndex.NAVIGATION_BAR).transitionAnimation()
+        modifier = modifier
+            .aboveSharedElements(CmZIndex.NAVIGATION_BAR)
+            .transitionAnimation()
     ) {
         topLevelDestinations.forEach { destination ->
             NavigationBarItem(

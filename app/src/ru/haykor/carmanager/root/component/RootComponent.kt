@@ -7,6 +7,7 @@ import com.arkivanov.essenty.backhandler.BackHandlerOwner
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.feature.car.component.CarComponent
 import ru.haykor.carmanager.feature.carEditor.component.CarEditorComponent
+import ru.haykor.carmanager.feature.categories.component.CategoriesComponent
 import ru.haykor.carmanager.feature.main.component.MainComponent
 import ru.haykor.carmanager.feature.reminders.component.CarRemindersComponent
 import ru.haykor.carmanager.feature.reminders.component.RemindersSettingsComponent
@@ -27,6 +28,7 @@ interface RootComponent : BackHandlerOwner {
         data class ServiceEditor(val component: ServiceEditorComponent) : Child
         data class CarReminders(val component: CarRemindersComponent) : Child
         data class ReminderRules(val component: RemindersSettingsComponent) : Child
+        data class Categories(val component: CategoriesComponent) : Child
 
         data class PhotoViewer(val component: PhotoViewerComponent) : Child
     }

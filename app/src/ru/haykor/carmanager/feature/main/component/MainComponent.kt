@@ -29,7 +29,7 @@ interface MainComponent {
             override val tab = MainTab.Search
         }
 
-        data class Settings(val onOpenReminderRules: () -> Unit) : Child {
+        data class Settings(val onOpenReminderRules: () -> Unit, val onOpenCategories: () -> Unit) : Child {
             override val tab = MainTab.Settings
         }
     }
@@ -39,7 +39,8 @@ interface MainComponent {
             ctx: ComponentContext,
             garage: (ComponentContext) -> GarageComponent,
             search: (ComponentContext) -> SearchComponent,
-            onOpenReminderRules: () -> Unit
+            onOpenReminderRules: () -> Unit,
+            onOpenCategories: () -> Unit
         ): MainComponent
     }
 }

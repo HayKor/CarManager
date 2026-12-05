@@ -42,17 +42,6 @@ import ru.haykor.carmanager.feature.reminders.REMINDER_CHANNEL_ID
 import ru.haykor.carmanager.feature.reminders.component.*
 
 @Composable
-fun ReminderRulesSettingsSection(onOpenReminderRules: () -> Unit, modifier: Modifier = Modifier) {
-    val spacing = LocalSpacing.current
-    Column(modifier = modifier.padding(horizontal = spacing.md)) {
-        CmSectionHeader(stringResource(Res.string.settings_section_reminders))
-        CmNavRow(onClick = onOpenReminderRules, shape = cmSegmentShape(index = 0, count = 1)) {
-            Text(stringResource(Res.string.settings_reminder_rules))
-        }
-    }
-}
-
-@Composable
 fun RemindersSettingsScreen(component: RemindersSettingsComponent, modifier: Modifier = Modifier) {
     val state by component.state.subscribeAsState()
     val context = LocalContext.current

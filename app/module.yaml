@@ -6,12 +6,14 @@ dependencies:
   # modules
   - //core/common: exported
   - //core/data
+  - //core/design-system
   - //core/domain: exported
   - //core/resources
   - //core/ui
   # features
   - //feature/car: exported
   - //feature/carEditor: exported
+  - //feature/categories: exported
   - //feature/garage: exported
   - //feature/reminders: exported
   - //feature/serviceEditor: exported
@@ -27,6 +29,7 @@ dependencies:
   - $libs.filekit.coil
   - $libs.coil.compose
   - $libs.zoomable
+  - $compose.preview
 
 test-dependencies:
   - $libs.junit
