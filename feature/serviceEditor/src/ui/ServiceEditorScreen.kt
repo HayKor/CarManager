@@ -3,6 +3,10 @@ package ru.haykor.carmanager.feature.serviceEditor.ui
 import android.content.res.Configuration
 import android.util.Log
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -12,7 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -32,6 +36,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import ru.haykor.carmanager.*
+import ru.haykor.carmanager.core.designsystem.CmDatePickerDialog
 import ru.haykor.carmanager.core.designsystem.CmSectionHeader
 import ru.haykor.carmanager.core.designsystem.FormTextField
 import ru.haykor.carmanager.core.designsystem.LocalSpacing
@@ -55,9 +60,6 @@ import ru.haykor.carmanager.feature.serviceEditor.component.ServiceEditorState.F
 import java.text.DateFormat
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
-import java.time.Instant
-import java.time.ZoneId
-import java.time.ZoneOffset
 import java.util.*
 
 // region composables
@@ -289,10 +291,7 @@ private fun NextDueSection(form: Form, onIntent: (ServiceEditorIntent) -> Unit, 
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainer
         ) {
-            Column(
-                modifier = Modifier.padding(spacing.md),
-                verticalArrangement = Arrangement.spacedBy(spacing.sm)
-            ) {
+            Column(modifier = Modifier.padding(spacing.md)) {
                 if (rule == null) {
                     Text(
                         text = stringResource(Res.string.service_editor_next_due_no_rule),
@@ -309,14 +308,23 @@ private fun NextDueSection(form: Form, onIntent: (ServiceEditorIntent) -> Unit, 
                         ?.let { stringResource(Res.string.mileage_km, numberFormat.format(it)) },
                     nextDue.date?.let { dateFormat.format(Date(it)) }
                 ).joinToString(" / ")
+                val chevronRotation by animateFloatAsState(
+                    targetValue = if (nextDue.expanded) 90f else 0f,
+                    animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                    label = "Next time chevron"
+                )
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable {
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable(role = Role.Button) {
                             onIntent(ServiceEditorIntent.NextDueExpanded(!nextDue.expanded))
                         }
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = spacing.sm)
                 ) {
                     Text(
                         text = stringResource(Res.string.service_editor_next_due_summary, summary),
@@ -327,35 +335,49 @@ private fun NextDueSection(form: Form, onIntent: (ServiceEditorIntent) -> Unit, 
                         painter = painterResource(Res.drawable.keyboard_arrow_right),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.rotate(if (nextDue.expanded) 90f else 0f)
+                        modifier = Modifier.graphicsLayer { rotationZ = chevronRotation }
                     )
                 }
 
-                if (nextDue.expanded) {
-                    FormTextField(
-                        value = nextDue.kmText,
-                        onValueChange = {
-                            onIntent(ServiceEditorIntent.FieldChanged(RecordField.NEXT_DUE_KM, digitsOnly(it)))
-                        },
-                        onFocusLost = { onIntent(ServiceEditorIntent.FieldBlurred(RecordField.NEXT_DUE_KM)) },
-                        label = stringResource(Res.string.service_editor_next_due_km),
-                        error = form.errors[RecordField.NEXT_DUE_KM]?.message(RecordField.NEXT_DUE_KM),
-                        suffix = stringResource(Res.string.unit_km),
-                        enabled = !form.isBusy,
-                        keyboardOptions = NumberKeyboard,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    DatePickerField(
-                        date = nextDue.date ?: form.input.date,
-                        enabled = !form.isBusy,
-                        label = stringResource(Res.string.service_editor_next_due_date),
-                        onDatePicked = { onIntent(ServiceEditorIntent.NextDueDatePicked(it)) }
-                    )
-                    TextButton(
-                        onClick = { onIntent(ServiceEditorIntent.ResetNextDueClicked) },
-                        enabled = !form.isBusy && (nextDue.kmTouched || nextDue.dateTouched)
+                AnimatedVisibility(
+                    visible = nextDue.expanded,
+                    modifier = Modifier.fillMaxWidth(),
+                    enter = expandVertically(expandFrom = Alignment.Top),
+                    exit = shrinkVertically(shrinkTowards = Alignment.Top)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(top = spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
-                        Text(stringResource(Res.string.service_editor_next_due_reset))
+                        FormTextField(
+                            value = nextDue.kmText,
+                            onValueChange = {
+                                onIntent(ServiceEditorIntent.FieldChanged(RecordField.NEXT_DUE_KM, digitsOnly(it)))
+                            },
+                            onFocusLost = {
+                                if (nextDue.expanded) {
+                                    onIntent(ServiceEditorIntent.FieldBlurred(RecordField.NEXT_DUE_KM))
+                                }
+                            },
+                            label = stringResource(Res.string.service_editor_next_due_km),
+                            error = form.errors[RecordField.NEXT_DUE_KM]?.message(RecordField.NEXT_DUE_KM),
+                            suffix = stringResource(Res.string.unit_km),
+                            enabled = !form.isBusy,
+                            keyboardOptions = NumberKeyboard,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        DatePickerField(
+                            date = nextDue.date ?: form.input.date,
+                            enabled = !form.isBusy,
+                            label = stringResource(Res.string.service_editor_next_due_date),
+                            onDatePicked = { onIntent(ServiceEditorIntent.NextDueDatePicked(it)) }
+                        )
+                        TextButton(
+                            onClick = { onIntent(ServiceEditorIntent.ResetNextDueClicked) },
+                            enabled = !form.isBusy && (nextDue.kmTouched || nextDue.dateTouched)
+                        ) {
+                            Text(stringResource(Res.string.service_editor_next_due_reset))
+                        }
                     }
                 }
             }
@@ -624,27 +646,16 @@ private fun DatePickerField(date: Long, enabled: Boolean, label: String, onDateP
     )
 
     if (showDatePicker) {
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = date.toDatePickerMillis())
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pickerState.selectedDateMillis?.let { onDatePicked(it.fromDatePickerMillis()) }
-                        showDatePicker = false
-                    }
-                ) {
-                    Text(stringResource(Res.string.confirm))
-                }
+        CmDatePickerDialog(
+            initialDateMillis = date,
+            confirmLabel = stringResource(Res.string.confirm),
+            dismissLabel = stringResource(Res.string.cancel),
+            onConfirm = {
+                onDatePicked(it)
+                showDatePicker = false
             },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
-                    Text(stringResource(Res.string.cancel))
-                }
-            }
-        ) {
-            DatePicker(state = pickerState)
-        }
+            onDismiss = { showDatePicker = false }
+        )
     }
 }
 
@@ -733,20 +744,6 @@ private val NoteKeyboard = KeyboardOptions(
 )
 
 private fun digitsOnly(value: String): String = value.filter(Char::isDigit)
-
-private fun Long.toDatePickerMillis(): Long = Instant.ofEpochMilli(this)
-    .atZone(ZoneId.systemDefault())
-    .toLocalDate()
-    .atStartOfDay(ZoneOffset.UTC)
-    .toInstant()
-    .toEpochMilli()
-
-private fun Long.fromDatePickerMillis(): Long = Instant.ofEpochMilli(this)
-    .atZone(ZoneOffset.UTC)
-    .toLocalDate()
-    .atStartOfDay(ZoneId.systemDefault())
-    .toInstant()
-    .toEpochMilli()
 
 @Composable
 private fun RecordField.label(): String = stringResource(
