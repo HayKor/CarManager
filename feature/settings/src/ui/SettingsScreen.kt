@@ -1,10 +1,11 @@
-package ru.haykor.carmanager.feature.main.ui
+package ru.haykor.carmanager.feature.settings.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -25,6 +26,8 @@ import ru.haykor.carmanager.core.designsystem.CmSectionHeader
 import ru.haykor.carmanager.core.designsystem.CmSegmentedColumn
 import ru.haykor.carmanager.core.designsystem.LocalSpacing
 import ru.haykor.carmanager.core.ui.theme.AppTheme
+import ru.haykor.carmanager.feature.settings.component.SettingsComponent
+import ru.haykor.carmanager.feature.settings.component.SettingsIntent
 import ru.haykor.carmanager.schedule
 import ru.haykor.carmanager.settings_categories
 import ru.haykor.carmanager.settings_categories_description
@@ -40,14 +43,22 @@ private sealed interface SettingsItem {
         val title: StringResource,
         val description: StringResource? = null,
         val icon: DrawableResource? = null,
-        val onClick: () -> Unit
+        val intent: SettingsIntent
     ) : SettingsItem
 }
 
 @Composable
-fun SettingsTab(onOpenReminderRules: () -> Unit, onOpenCategories: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsScreen(component: SettingsComponent, modifier: Modifier = Modifier) {
+    SettingsContent(
+        onIntent = component::accept,
+        modifier = modifier
+    )
+}
+
+@Composable
+internal fun SettingsContent(onIntent: (SettingsIntent) -> Unit, modifier: Modifier = Modifier) {
     val spacing = LocalSpacing.current
-    val sections = remember(onOpenReminderRules, onOpenCategories) {
+    val sections = remember {
         listOf(
             SettingsSection(
                 title = Res.string.settings_section_reminders,
@@ -56,7 +67,7 @@ fun SettingsTab(onOpenReminderRules: () -> Unit, onOpenCategories: () -> Unit, m
                         title = Res.string.settings_reminder_rules,
                         description = Res.string.settings_reminder_rules_description,
                         icon = Res.drawable.schedule,
-                        onClick = onOpenReminderRules
+                        intent = SettingsIntent.ReminderRulesClicked
                     )
                 )
             ),
@@ -67,7 +78,7 @@ fun SettingsTab(onOpenReminderRules: () -> Unit, onOpenCategories: () -> Unit, m
                         title = Res.string.settings_categories,
                         description = Res.string.settings_categories_description,
                         icon = Res.drawable.category,
-                        onClick = onOpenCategories
+                        intent = SettingsIntent.CategoriesClicked
                     )
                 )
             )
@@ -77,13 +88,14 @@ fun SettingsTab(onOpenReminderRules: () -> Unit, onOpenCategories: () -> Unit, m
     Column(
         modifier = modifier
             .fillMaxSize()
+            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = spacing.md)
     ) {
         sections.forEach { section ->
             CmSectionHeader(stringResource(section.title))
             CmSegmentedColumn(section.items) { item, shape ->
-                SettingsRow(item = item, shape = shape)
+                SettingsRow(item = item, shape = shape, onIntent = onIntent)
             }
         }
 
@@ -92,9 +104,9 @@ fun SettingsTab(onOpenReminderRules: () -> Unit, onOpenCategories: () -> Unit, m
 }
 
 @Composable
-private fun SettingsRow(item: SettingsItem, shape: Shape) = when (item) {
+private fun SettingsRow(item: SettingsItem, shape: Shape, onIntent: (SettingsIntent) -> Unit) = when (item) {
     is SettingsItem.Nav -> CmNavRow(
-        onClick = item.onClick,
+        onClick = { onIntent(item.intent) },
         shape = shape,
         leadingContent = item.icon?.let { icon ->
             { Icon(painterResource(icon), contentDescription = null) }
@@ -109,11 +121,8 @@ private fun SettingsRow(item: SettingsItem, shape: Shape) = when (item) {
 
 @Preview(showBackground = true)
 @Composable
-private fun SettingsTabPreview() {
+private fun SettingsContentPreview() {
     AppTheme {
-        SettingsTab(
-            onOpenReminderRules = {},
-            onOpenCategories = {}
-        )
+        SettingsContent(onIntent = {})
     }
 }

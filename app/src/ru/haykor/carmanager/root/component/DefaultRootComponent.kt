@@ -22,6 +22,7 @@ import ru.haykor.carmanager.feature.reminders.component.CarRemindersComponent
 import ru.haykor.carmanager.feature.reminders.component.RemindersSettingsComponent
 import ru.haykor.carmanager.feature.search.component.SearchComponent
 import ru.haykor.carmanager.feature.serviceEditor.component.ServiceEditorComponent
+import ru.haykor.carmanager.feature.settings.component.SettingsComponent
 import ru.haykor.carmanager.photoviewer.component.PhotoViewerComponent
 
 class DefaultRootComponent(
@@ -29,6 +30,7 @@ class DefaultRootComponent(
     private val mainFactory: MainComponent.Factory,
     private val garageFactory: GarageComponent.Factory,
     private val searchFactory: SearchComponent.Factory,
+    private val settingsFactory: SettingsComponent.Factory,
     private val remindersSettingsFactory: RemindersSettingsComponent.Factory,
     private val categoriesFactory: CategoriesComponent.Factory,
     private val carRemindersFactory: CarRemindersComponent.Factory,
@@ -109,8 +111,13 @@ class DefaultRootComponent(
                         onOpenRecord = { id -> navigation.pushNew(Config.ServiceEditor(EditorMode.Edit(id))) }
                     )
                 },
-                onOpenReminderRules = { navigation.pushNew(Config.ReminderRules) },
-                onOpenCategories = { navigation.pushNew(Config.Categories) }
+                settings = { c ->
+                    settingsFactory.create(
+                        ctx = c,
+                        onOpenReminderRules = { navigation.pushNew(Config.ReminderRules) },
+                        onOpenCategories = { navigation.pushNew(Config.Categories) }
+                    )
+                }
             )
         )
 
@@ -202,6 +209,7 @@ class DefaultRootComponentFactory(
     private val mainFactory: MainComponent.Factory,
     private val garageFactory: GarageComponent.Factory,
     private val searchFactory: SearchComponent.Factory,
+    private val settingsFactory: SettingsComponent.Factory,
     private val remindersSettingsFactory: RemindersSettingsComponent.Factory,
     private val categoriesFactory: CategoriesComponent.Factory,
     private val carRemindersFactory: CarRemindersComponent.Factory,
@@ -215,6 +223,7 @@ class DefaultRootComponentFactory(
         mainFactory = mainFactory,
         garageFactory = garageFactory,
         searchFactory = searchFactory,
+        settingsFactory = settingsFactory,
         remindersSettingsFactory = remindersSettingsFactory,
         categoriesFactory = categoriesFactory,
         carRemindersFactory = carRemindersFactory,

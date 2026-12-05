@@ -25,6 +25,8 @@ import ru.haykor.carmanager.feature.garage.component.GarageIntent
 import ru.haykor.carmanager.feature.search.component.SearchComponent
 import ru.haykor.carmanager.feature.search.component.SearchIntent
 import ru.haykor.carmanager.feature.search.component.SearchState
+import ru.haykor.carmanager.feature.settings.component.SettingsComponent
+import ru.haykor.carmanager.feature.settings.component.SettingsIntent
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertSame
@@ -64,8 +66,11 @@ class DefaultMainComponentTest {
                         override fun accept(intent: SearchIntent) = Unit
                     }
                 },
-                onOpenReminderRules = {},
-                onOpenCategories = {}
+                settings = {
+                    object : SettingsComponent {
+                        override fun accept(intent: SettingsIntent) = Unit
+                    }
+                }
             )
             val garage = assertIs<MainComponent.Child.Garage>(main.pages.value.items.first().instance).component
             garage.accept(GarageIntent.QueryChanged("Nissan"))

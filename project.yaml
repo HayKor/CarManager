@@ -17,6 +17,7 @@ modules:
   - feature/reminders
   - feature/search
   - feature/serviceEditor
+  - feature/settings
   - plugins/ktlint
 
 plugins:

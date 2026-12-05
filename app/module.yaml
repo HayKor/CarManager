@@ -6,7 +6,6 @@ dependencies:
   # modules
   - //core/common: exported
   - //core/data
-  - //core/design-system
   - //core/domain: exported
   - //core/resources
   - //core/ui
@@ -18,6 +17,7 @@ dependencies:
   - //feature/reminders: exported
   - //feature/serviceEditor: exported
   - //feature/search: exported
+  - //feature/settings: exported
   # libs
   - $libs.androidx.activity.compose
   - $libs.androidx.core.ktx
@@ -29,7 +29,6 @@ dependencies:
   - $libs.filekit.coil
   - $libs.coil.compose
   - $libs.zoomable
-  - $compose.preview
 
 test-dependencies:
   - $libs.junit
