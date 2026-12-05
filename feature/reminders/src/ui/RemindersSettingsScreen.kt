@@ -264,10 +264,7 @@ private fun NotificationsOffBanner(onOpenSettings: () -> Unit) {
 }
 
 @Composable
-private fun ReminderRuleEditor(
-    editor: ReminderRuleEditorState,
-    onIntent: (RemindersSettingsIntent) -> Unit
-) {
+private fun ReminderRuleEditor(editor: ReminderRuleEditorState, onIntent: (RemindersSettingsIntent) -> Unit) {
     ReminderRuleDialog(
         title = editor.categoryName,
         intervalKm = editor.intervalKm,

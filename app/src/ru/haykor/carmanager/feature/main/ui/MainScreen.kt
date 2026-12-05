@@ -72,7 +72,9 @@ fun MainScreen(component: MainComponent, modifier: Modifier = Modifier) {
             tabStateHolder.SaveableStateProvider(child.tab.name) {
                 when (child) {
                     is MainComponent.Child.Garage -> GarageScreen(child.component)
+
                     is MainComponent.Child.Search -> SearchScreen(child.component)
+
                     is MainComponent.Child.Settings -> ReminderRulesSettingsSection(
                         onOpenReminderRules = child.onOpenReminderRules,
                         modifier = Modifier.fillMaxSize().statusBarsPadding()

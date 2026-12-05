@@ -122,7 +122,11 @@ object RemindersSettingsReducer {
             is RemindersSettingsMutation.SaveFailed -> {
                 state.updateRow(mutation.categoryId) { row ->
                     row.copy(pendingSave = null)
-                }.copy(editor = state.editorFor(mutation.categoryId) { it.copy(isSaving = false, error = mutation.error) })
+                }.copy(
+                    editor = state.editorFor(mutation.categoryId) {
+                        it.copy(isSaving = false, error = mutation.error)
+                    }
+                )
             }
         }
 

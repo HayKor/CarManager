@@ -107,6 +107,7 @@ class DefaultRemindersSettingsComponent(
 
         when (val plan = RemindersSettingsReducer.togglePlan(row, enabled)) {
             is ReminderTogglePlan.Edit -> openEditor(row, enabledOnSave = true)
+
             is ReminderTogglePlan.Save -> persist(
                 ReminderRule(plan.categoryId, null, plan.intervalKm, plan.intervalMonths, plan.enabled),
                 wasEnabled
