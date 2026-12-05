@@ -116,6 +116,7 @@ Rules:
 - Model exclusive/modal states with `sealed interface`, not boolean soup. Split large screens into section states.
 - `Intent` = user actions. `Mutation` = reducer inputs. `Event` = one-shot effects (toast, snackbar).
 - `Reducer` is a pure `object`; no suspend, no flows, no callbacks, no Android. Exhaustive `when`.
+- Stateless/action-only components (e.g., `SettingsComponent`) may omit empty `State`/`Reducer` and expose only `accept(XIntent)`; name a single-declaration file after that type (`SettingsIntent.kt`, not `SettingsContract.kt`) for ktlint's `filename` rule.
 - Component: `accept(intent)` maps to `reduce(...)` and/or `scope.launch`. Reduce only after the result.
 - Navigation is a callback (`onBack`, `onOpenCar`), not an `Event`. Events are for transient UI.
 - One-shot events: `Channel<Event>(Channel.BUFFERED).receiveAsFlow()`; collect with `ObserveAsEvents`.
@@ -241,6 +242,7 @@ internal fun FooContent(state: FooState, onIntent: (FooIntent) -> Unit, modifier
 - Every `Config` is `@Serializable`; arguments (`CarId`, `EditorMode`) are `@Serializable` value/sealed types.
 - Child rendering: `RootContent` uses `Children` + `predictiveBackAnimation`; add a branch for every `RootComponent.Child`.
 - Tabs: `MainTab` enum + `PagesNavigation<Config>` + `childPages`; UI uses `ChildPages` + `HorizontalPager(userScrollEnabled = false)`.
+- Keep `MainComponent` decoupled from tab navigation callbacks: pass `(ComponentContext) -> XComponent` builders from `DefaultRootComponent` and bind each tab's navigation callbacks there.
 - Add a new route: `Child` variant -> serializable `Config` variant -> `createChild` branch -> `RootContent` branch -> factory in `DefaultRootComponentFactory`.
 - Add a new tab: `MainTab` entry -> `Child` + `Config` -> `DefaultMainComponent.child()` -> `MainScreen` branch -> `topLevelDestinations`.
 - No ViewModel, no `SavedStateHandle`, no Navigation-Compose. Decompose own retention and back handling.
@@ -282,6 +284,7 @@ internal fun FooContent(state: FooState, onIntent: (FooIntent) -> Unit, modifier
 - FTS5: `CarFtsEntity` (`cars_fts`) over brand/model/plate/note; `ServiceRecordFtsEntity` (`records_fts`) over `service_records.note`, synced by Room triggers.
 - Search sanitization lives in domain (`SearchQuery.sanitizeWords`): keep letters/digits, split words, max 4 in `SearchCarsRecordsUseCase`; the repository appends `*`. Garage's `SearchCarsUseCase` keeps no 4-word cap.
 - Foreign keys: car -> records `CASCADE`; category -> records `RESTRICT`.
+- Category deletion guards live in `ServiceCategoryDao` `@Transaction` methods (`checkDeletionEligibility`, `deleteIfAllowed`): block deleting categories used by `service_records` or the last remaining category, and sort with `ORDER BY name COLLATE NOCASE`. Keep `DefaultSearchComponent` pruning deleted `ServiceCategoryId`s from active/draft filters when categories emit.
 - `ServiceRecordDao.mileageBounds` / `latestDate` provide the SQL facts; mileage ordering rules belong in use cases, not UI.
 
 ### presentation
@@ -292,12 +295,12 @@ internal fun FooContent(state: FooState, onIntent: (FooIntent) -> Unit, modifier
 ### UI
 
 - `AppTheme` = `MaterialExpressiveTheme` + `MotionScheme.expressive()`; wrap screens/previews.
-- Design system first: `FormTextField`, `CmNavRow`, `CmSectionHeader`, `UnsavedChangesDialog`, `LicensePlate`, `cmSegmentShape`, `CmSegmentedGap`.
+- Design system first: `FormTextField`, `CmNavRow`, `CmSectionHeader`, `CmSegmentedColumn`, `UnsavedChangesDialog`, `LicensePlate`, `cmSegmentShape`, `CmSegmentedGap`.
 - Spacing: `val spacing = LocalSpacing.current` in composables, then `padding(spacing.md)`, `spacedBy(spacing.xs)`, `Spacer(Modifier.height(spacing.sm))`. Tokens are `default`(0), `xxs`(4), `xs`(8), `sm`(12), `md`(16), `lg`(20), `xl`(24), `xxl`(32); `AppTheme` provides them. Sizes, radii, strokes and icon sizes stay literal.
 - `core/ui` for app-specific pieces: `CarCard`, `ServiceRecordRow`, theme, `formatNumber`, `formatDate`, `Car.title`, `DataError.toUiText()`.
 - Field errors are mapped to strings in the feature UI (`CarFieldError.message`, `RecordFieldError.message`).
 - Icons are Compose resources (`Res.drawable.*`), not `material-icons`.
-- Lists: `LazyColumn` + stable `key`. For related rows use both `cmSegmentShape(index, count)` and `CmSegmentedGap`.
+- Lists: `LazyColumn` + stable `key` for scrollable/growing lists. For non-lazy segmented groups (e.g., settings sections, small card stacks), use `CmSegmentedColumn` instead of manual `cmSegmentShape(index, count)` + `CmSegmentedGap`.
 - Edge-to-edge is enabled in `MainActivity`; respect Scaffold insets. `windowSoftInputMode=adjustResize`.
 - Forms: always `FormTextField` (handles error/hint + real focus loss). Keep focus/back behavior local to UI.
 - Previews: `@Preview` + `AppTheme` + fake state; no components, no repositories.
@@ -327,7 +330,8 @@ internal fun FooContent(state: FooState, onIntent: (FooIntent) -> Unit, modifier
 - ktlint: `android_studio`, 4 spaces, max line 120, LF, final newline, no trailing whitespace.
 - Import layout: `*, java.**, javax.**, kotlin.**, ^`; wildcard-import rule is disabled.
 - `.editorconfig` is the source of truth; do not reformat unrelated code.
-- Sealed `when` must be exhaustive. Prefer immutable data + `copy`.
+- Sealed `when` must be exhaustive. Prefer immutable data + `copy`. For ktlint's `blank-line-between-when-conditions`, add blank lines between all branches if any branch is multiline, and none if all are single-line.
+- Public properties from another module (such as `result.error` on `DataResult.Failure`) cannot be smart-cast across module boundaries; bind `val error = result.error` before `is` checks.
 - Naming: `DefaultXComponent`, `XContract`, `XReducer`, `XScreen`; composables PascalCase, `cm*` design-system composables are the exception (ktlint ignores `@Composable` naming).
 - Comments explain why, not what. Russian and English comments both exist; match the file.
 - `@ComprehensionDebt` marks non-obvious AI-generated code that needs human review; add it when you generate tricky logic.
