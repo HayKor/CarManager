@@ -10,6 +10,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -428,6 +429,31 @@ class DefaultRemindersSettingsComponentTest {
         )
         assertEquals(1, scheduler.syncCalls)
         assertEquals(1, scheduler.immediateChecks)
+    }
+
+    @Test
+    fun `failed permission lookup does not prevent enabling or trigger a permission event`() = runTest(dispatcher) {
+        val oil = ReminderRule(categories[0].id, null, 5_000L, 6, enabled = false)
+        ruleRepository.emit(listOf(oil))
+        var subscriptions = 0
+        val repository = object : ReminderRuleRepository by ruleRepository {
+            override fun observeRules() = ruleRepository.observeRules().onStart {
+                if (++subscriptions == 2) error("Rule lookup failed")
+            }
+        }
+        val component = createComponent(repository)
+        val events = mutableListOf<RemindersSettingsEvent>()
+        backgroundScope.launch(dispatcher) { component.events.collect { events.add(it) } }
+        runCurrent()
+
+        component.accept(RemindersSettingsIntent.Toggled(oil.categoryId, enabled = true))
+        runCurrent()
+
+        assertEquals(listOf(oil.copy(enabled = true)), ruleRepository.observeRules().first())
+        assertNull(component.state.value.rows.first().pendingSave)
+        assertEquals(1, scheduler.syncCalls)
+        assertEquals(1, scheduler.immediateChecks)
+        assertTrue(events.isEmpty())
     }
 
     @Test

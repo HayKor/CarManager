@@ -34,6 +34,7 @@ import ru.haykor.carmanager.core.domain.usecase.SaveReminderRuleUseCase
 import ru.haykor.carmanager.core.presentation.component.createComponentScope
 import ru.haykor.carmanager.core.result.DataResult
 import ru.haykor.carmanager.core.result.EmptyResult
+import kotlin.coroutines.cancellation.CancellationException
 
 private class DefaultRemindersSettingsComponent(
     componentContext: ComponentContext,
@@ -186,9 +187,7 @@ private class CategoryRuleWrites(
         scope.launch {
             mutex.withLock {
                 // A previous screen may have saved while this save was queued. Use the committed value.
-                val enabling = rule.enabled && ruleRepository.observeRules().first().none {
-                    it.carId == null && it.categoryId == rule.categoryId && it.enabled
-                }
+                val enabling = rule.enabled && isConfirmedOff(rule.categoryId)
                 val result = saveRule(
                     target = ReminderRuleTarget.Category(rule.categoryId),
                     intervalKm = rule.intervalKm,
@@ -202,6 +201,17 @@ private class CategoryRuleWrites(
                 }
             }
         }
+    }
+
+    private suspend fun isConfirmedOff(categoryId: ServiceCategoryId): Boolean = try {
+        ruleRepository.observeRules().first().none {
+            it.carId == null && it.categoryId == categoryId && it.enabled
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        // An unknown previous state cannot justify a permission prompt, but does not prevent saving.
+        false
     }
 }
 
