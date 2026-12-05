@@ -14,6 +14,7 @@ import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.model.ReminderLevel
 import ru.haykor.carmanager.core.domain.model.ReminderNotification
 import ru.haykor.carmanager.core.domain.model.ReminderNotificationItem
+import ru.haykor.carmanager.core.ui.formatNumber
 import ru.haykor.carmanager.core.ui.title
 import ru.haykor.carmanager.reminders_days_left
 import ru.haykor.carmanager.reminders_days_overdue
@@ -25,6 +26,7 @@ import ru.haykor.carmanager.reminders_notification_more
 import ru.haykor.carmanager.reminders_snooze
 import ru.haykor.carmanager.reminders_status_overdue
 import ru.haykor.carmanager.reminders_status_soon
+import kotlin.math.absoluteValue
 
 @Inject
 class ReminderNotifier(private val context: Context, private val channel: ReminderChannel) {
@@ -72,7 +74,7 @@ class ReminderNotifier(private val context: Context, private val channel: Remind
         }.toMutableList()
         val hidden = items.size - MAX_ITEMS
         if (hidden > 0) {
-            lines += getString(Res.string.reminders_notification_more, hidden)
+            lines += getString(Res.string.reminders_notification_more, formatNumber(hidden.toLong()))
         }
         return lines.joinToString(ITEM_SEPARATOR)
     }
@@ -88,18 +90,16 @@ class ReminderNotifier(private val context: Context, private val channel: Remind
             )
         )
         item.remainingKm?.let { remaining ->
-            parts += if (remaining < 0) {
-                getString(Res.string.reminders_km_overdue, -remaining)
-            } else {
-                getString(Res.string.reminders_km_left, remaining)
-            }
+            parts += getString(
+                if (remaining < 0) Res.string.reminders_km_overdue else Res.string.reminders_km_left,
+                formatNumber(remaining.absoluteValue)
+            )
         }
         item.remainingDays?.let { remaining ->
-            parts += if (remaining < 0) {
-                getString(Res.string.reminders_days_overdue, -remaining)
-            } else {
-                getString(Res.string.reminders_days_left, remaining)
-            }
+            parts += getString(
+                if (remaining < 0) Res.string.reminders_days_overdue else Res.string.reminders_days_left,
+                formatNumber(remaining.absoluteValue)
+            )
         }
         if (item.isMileageEstimated) {
             parts += getString(Res.string.reminders_estimated)

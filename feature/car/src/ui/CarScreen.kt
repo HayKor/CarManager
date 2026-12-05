@@ -50,7 +50,9 @@ import ru.haykor.carmanager.core.domain.model.ServiceRecordDetails
 import ru.haykor.carmanager.core.presentation.coroutines.ObserveAsEvents
 import ru.haykor.carmanager.core.ui.*
 import ru.haykor.carmanager.core.ui.theme.AppTheme
+import ru.haykor.carmanager.core.ui.theme.reminderLevelColors
 import ru.haykor.carmanager.feature.car.component.*
+import kotlin.math.absoluteValue
 
 // region composables
 @Composable
@@ -288,22 +290,46 @@ private fun ReminderRow(status: ReminderStatus, shape: Shape, modifier: Modifier
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier.fillMaxWidth()
     ) {
-        ListItem(
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            supportingContent = { Text(reminderSummary(status)) },
-            trailingContent = {
+        val spacing = LocalSpacing.current
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.md, vertical = spacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(status.category.name, style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    text = reminderLevelLabel(status.level),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (status.level == ReminderLevel.OVERDUE) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    }
+                    text = reminderSummary(status),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            ReminderStatusChip(status.level)
+        }
+    }
+}
+
+@Composable
+private fun ReminderStatusChip(level: ReminderLevel) {
+    val spacing = LocalSpacing.current
+    val colors = reminderLevelColors(level)
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = colors?.container ?: MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = colors?.content ?: MaterialTheme.colorScheme.onSecondaryContainer
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = spacing.xs, vertical = spacing.xxs),
+            horizontalArrangement = Arrangement.spacedBy(spacing.xxs),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(status.category.name)
+            val icon = when (level) {
+                ReminderLevel.OK -> Res.drawable.check
+                ReminderLevel.SOON -> Res.drawable.schedule
+                ReminderLevel.OVERDUE -> Res.drawable.reminder_warning
+            }
+            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(16.dp))
+            Text(reminderLevelLabel(level), style = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -315,7 +341,7 @@ private fun reminderSummary(status: ReminderStatus): String {
             add(
                 stringResource(
                     if (remaining < 0) Res.string.reminders_km_overdue else Res.string.reminders_km_left,
-                    if (remaining < 0) -remaining else remaining
+                    formatNumber(remaining.absoluteValue)
                 )
             )
         }
@@ -323,7 +349,7 @@ private fun reminderSummary(status: ReminderStatus): String {
             add(
                 stringResource(
                     if (remaining < 0) Res.string.reminders_days_overdue else Res.string.reminders_days_left,
-                    if (remaining < 0) -remaining else remaining
+                    formatNumber(remaining.absoluteValue)
                 )
             )
         }

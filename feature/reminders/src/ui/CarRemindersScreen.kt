@@ -4,17 +4,14 @@ import android.Manifest
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -26,6 +23,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
@@ -37,8 +35,11 @@ import ru.haykor.carmanager.car_reminders_mode_custom
 import ru.haykor.carmanager.car_reminders_mode_default
 import ru.haykor.carmanager.car_reminders_mode_off
 import ru.haykor.carmanager.chevron_left
+import ru.haykor.carmanager.core.designsystem.CmNavRow
 import ru.haykor.carmanager.core.designsystem.CmSectionHeader
+import ru.haykor.carmanager.core.designsystem.CmSegmentedGap
 import ru.haykor.carmanager.core.designsystem.LocalSpacing
+import ru.haykor.carmanager.core.designsystem.cmSegmentShape
 import ru.haykor.carmanager.core.presentation.coroutines.ObserveAsEvents
 import ru.haykor.carmanager.feature.reminders.component.CarRemindersComponent
 import ru.haykor.carmanager.feature.reminders.component.CarRemindersEvent
@@ -128,16 +129,17 @@ internal fun CarRemindersContent(
                 top = padding.calculateTopPadding(),
                 bottom = padding.calculateBottomPadding() + spacing.md
             ),
-            verticalArrangement = Arrangement.spacedBy(spacing.xxs),
+            verticalArrangement = Arrangement.spacedBy(CmSegmentedGap),
             modifier = Modifier.fillMaxSize()
         ) {
             item(key = "reminders_header") {
                 CmSectionHeader(stringResource(Res.string.settings_section_reminders))
             }
 
-            items(state.rows, key = { it.category.id.value }) { row ->
+            itemsIndexed(state.rows, key = { _, row -> row.category.id.value }) { index, row ->
                 CarRuleRowItem(
                     row = row,
+                    shape = cmSegmentShape(index, state.rows.size),
                     enabled = !state.isSaving,
                     onClick = { onIntent(CarRemindersIntent.RowClicked(row.category.id)) }
                 )
@@ -156,29 +158,26 @@ internal fun CarRemindersContent(
 }
 
 @Composable
-private fun CarRuleRowItem(row: CarRuleRow, enabled: Boolean, onClick: () -> Unit) {
-    ListItem(
-        supportingContent = { Text(carRuleSummary(row)) },
+private fun CarRuleRowItem(row: CarRuleRow, shape: Shape, enabled: Boolean, onClick: () -> Unit) {
+    CmNavRow(
+        onClick = onClick,
+        shape = shape,
+        enabled = enabled,
+        supportingContent = if (row.mode == RuleMode.OFF) {
+            null
+        } else {
+            { Text(intervalSummary(row.effectiveRule)) }
+        },
         trailingContent = {
             Text(
                 text = row.mode.label(),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary
             )
-        },
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(enabled = enabled, onClick = onClick)
+        }
     ) {
         Text(row.category.name)
     }
-}
-
-@Composable
-private fun carRuleSummary(row: CarRuleRow): String = when (row.mode) {
-    RuleMode.OFF -> stringResource(Res.string.car_reminders_mode_off)
-    RuleMode.DEFAULT, RuleMode.CUSTOM -> intervalSummary(row.effectiveRule)
 }
 
 @Composable

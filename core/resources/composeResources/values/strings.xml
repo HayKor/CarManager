@@ -162,15 +162,15 @@
     <string name="reminders_snooze">Snooze 7 days</string>
     <string name="reminders_status_soon">Soon</string>
     <string name="reminders_status_overdue">Overdue</string>
-    <string name="reminders_km_left">%1$d km left</string>
-    <string name="reminders_days_left">%1$d days left</string>
-    <string name="reminders_km_overdue">%1$d km overdue</string>
-    <string name="reminders_days_overdue">%1$d days overdue</string>
+    <string name="reminders_km_left">%1$s km left</string>
+    <string name="reminders_days_left">%1$s days left</string>
+    <string name="reminders_km_overdue">%1$s km overdue</string>
+    <string name="reminders_days_overdue">%1$s days overdue</string>
     <string name="reminders_estimated">estimated</string>
     <string name="reminders_estimated_marker">≈ estimated</string>
     <string name="reminders_status_ok">OK</string>
     <string name="reminders_edit_rules">Edit rules</string>
     <string name="reminders_update_mileage_title">Update mileage</string>
     <string name="reminders_notification_item">%1$s: %2$s</string>
-    <string name="reminders_notification_more">+%1$d more</string>
+    <string name="reminders_notification_more">+%1$s more</string>
 </resources>
