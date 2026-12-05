@@ -1,0 +1,22 @@
+product:
+  type: kmp/lib
+  platforms: [android]
+
+dependencies:
+  - //core/design-system
+  - //core/presentation: exported
+  - //core/resources
+  - //core/ui: exported
+  - $libs.decompose.extensions.compose
+  - $compose.preview
+
+dependencies@android:
+  - $compose.uiTooling
+
+apply:
+  - //common.module-template.yaml
+  - //metro.module-template.yaml
+  - //ktlint.module-template.yaml
+
+settings:
+  compose: enabled

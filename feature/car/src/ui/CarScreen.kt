@@ -31,6 +31,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import ru.haykor.carmanager.*
 import ru.haykor.carmanager.core.designsystem.CmSectionHeader
+import ru.haykor.carmanager.core.designsystem.CmSegmentedColumn
 import ru.haykor.carmanager.core.designsystem.CmSegmentedGap
 import ru.haykor.carmanager.core.designsystem.FormTextField
 import ru.haykor.carmanager.core.designsystem.LicensePlate
@@ -216,15 +217,22 @@ private fun CarDetails(car: Car, state: CarState, onIntent: (CarIntent) -> Unit,
         contentPadding = PaddingValues(horizontal = spacing.md, vertical = spacing.xs)
     ) {
         item(key = "summary") {
-            CarSummaryCard(
-                car,
-                shape = cmSegmentShape(0, if (car.note != null) 2 else 1),
-                onEditMileage = { onIntent(CarIntent.UpdateMileageClicked) }
+            val summaryCards = buildList<@Composable (Shape) -> Unit> {
+                add { shape ->
+                    CarSummaryCard(
+                        car = car,
+                        shape = shape,
+                        onEditMileage = { onIntent(CarIntent.UpdateMileageClicked) }
+                    )
+                }
+                car.note?.let { note ->
+                    add { shape -> CarNoteCard(note, shape) }
+                }
+            }
+            CmSegmentedColumn(
+                items = summaryCards,
+                modifier = Modifier.padding(bottom = spacing.sm)
             )
-        }
-
-        car.note?.let { note ->
-            item(key = "note") { CarNoteCard(note, cmSegmentShape(1, 2)) }
         }
 
         car.vin?.let {
@@ -490,9 +498,7 @@ private fun CarSummaryCard(car: Car, shape: Shape, onEditMileage: () -> Unit, mo
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         shape = shape,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = CmSegmentedGap)
+        modifier = modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier.padding(spacing.lg),
@@ -571,7 +577,6 @@ private fun CarNoteCard(note: String, shape: Shape, modifier: Modifier = Modifie
         ),
         modifier = modifier
             .fillMaxWidth()
-            .padding(bottom = spacing.sm)
             .animateContentSize()
     ) {
         Column(

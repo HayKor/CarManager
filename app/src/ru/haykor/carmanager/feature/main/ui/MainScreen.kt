@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -25,8 +24,8 @@ import ru.haykor.carmanager.core.ui.transitionAnimation
 import ru.haykor.carmanager.feature.garage.ui.GarageScreen
 import ru.haykor.carmanager.feature.main.component.MainComponent
 import ru.haykor.carmanager.feature.main.component.MainTab
-import ru.haykor.carmanager.feature.reminders.ui.ReminderRulesSettingsSection
 import ru.haykor.carmanager.feature.search.ui.SearchScreen
+import ru.haykor.carmanager.feature.settings.ui.SettingsScreen
 import ru.haykor.carmanager.garage_home
 import ru.haykor.carmanager.search
 import ru.haykor.carmanager.title_garage
@@ -72,13 +71,8 @@ fun MainScreen(component: MainComponent, modifier: Modifier = Modifier) {
             tabStateHolder.SaveableStateProvider(child.tab.name) {
                 when (child) {
                     is MainComponent.Child.Garage -> GarageScreen(child.component)
-
                     is MainComponent.Child.Search -> SearchScreen(child.component)
-
-                    is MainComponent.Child.Settings -> ReminderRulesSettingsSection(
-                        onOpenReminderRules = child.onOpenReminderRules,
-                        modifier = Modifier.fillMaxSize().statusBarsPadding()
-                    )
+                    is MainComponent.Child.Settings -> SettingsScreen(child.component)
                 }
             }
         }
@@ -112,7 +106,9 @@ internal val topLevelDestinations: List<TopLevelDestination>
 @Composable
 internal fun AppBottomBar(selected: MainTab, onClick: (MainTab) -> Unit, modifier: Modifier = Modifier) {
     NavigationBar(
-        modifier = modifier.aboveSharedElements(CmZIndex.NAVIGATION_BAR).transitionAnimation()
+        modifier = modifier
+            .aboveSharedElements(CmZIndex.NAVIGATION_BAR)
+            .transitionAnimation()
     ) {
         topLevelDestinations.forEach { destination ->
             NavigationBarItem(

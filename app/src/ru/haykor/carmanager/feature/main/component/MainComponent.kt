@@ -5,6 +5,7 @@ import com.arkivanov.decompose.router.pages.ChildPages
 import com.arkivanov.decompose.value.Value
 import ru.haykor.carmanager.feature.garage.component.GarageComponent
 import ru.haykor.carmanager.feature.search.component.SearchComponent
+import ru.haykor.carmanager.feature.settings.component.SettingsComponent
 
 enum class MainTab {
     Garage,
@@ -29,7 +30,7 @@ interface MainComponent {
             override val tab = MainTab.Search
         }
 
-        data class Settings(val onOpenReminderRules: () -> Unit) : Child {
+        data class Settings(val component: SettingsComponent) : Child {
             override val tab = MainTab.Settings
         }
     }
@@ -39,7 +40,7 @@ interface MainComponent {
             ctx: ComponentContext,
             garage: (ComponentContext) -> GarageComponent,
             search: (ComponentContext) -> SearchComponent,
-            onOpenReminderRules: () -> Unit
+            settings: (ComponentContext) -> SettingsComponent
         ): MainComponent
     }
 }

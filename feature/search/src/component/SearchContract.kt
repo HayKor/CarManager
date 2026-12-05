@@ -72,6 +72,7 @@ sealed interface SearchMutation {
     data class FiltersOpened(val periodPreset: PeriodPreset?) : SearchMutation
     data object FiltersDismissed : SearchMutation
     data class OptionsLoaded(val cars: List<Car>, val categories: List<ServiceCategory>) : SearchMutation
+    data class FiltersPruned(val validCategoryIds: Set<ServiceCategoryId>) : SearchMutation
 }
 
 object SearchReducer {
@@ -118,6 +119,17 @@ object SearchReducer {
 
         is SearchMutation.OptionsLoaded -> {
             state.copy(cars = mutation.cars, categories = mutation.categories)
+        }
+
+        is SearchMutation.FiltersPruned -> {
+            state.copy(
+                filters = state.filters.copy(
+                    categories = state.filters.categories.intersect(mutation.validCategoryIds)
+                ),
+                draftFilters = state.draftFilters.copy(
+                    categories = state.draftFilters.categories.intersect(mutation.validCategoryIds)
+                )
+            )
         }
     }
 }

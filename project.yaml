@@ -12,10 +12,12 @@ modules:
   - core/ui
   - feature/car
   - feature/carEditor
+  - feature/categories
   - feature/garage
   - feature/reminders
   - feature/search
   - feature/serviceEditor
+  - feature/settings
   - plugins/ktlint
 
 plugins:

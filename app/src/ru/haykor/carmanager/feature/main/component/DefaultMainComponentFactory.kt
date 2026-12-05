@@ -6,6 +6,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import ru.haykor.carmanager.feature.garage.component.GarageComponent
 import ru.haykor.carmanager.feature.search.component.SearchComponent
+import ru.haykor.carmanager.feature.settings.component.SettingsComponent
 
 @ContributesBinding(AppScope::class)
 @Inject
@@ -14,11 +15,11 @@ class DefaultMainComponentFactory : MainComponent.Factory {
         ctx: ComponentContext,
         garage: (ComponentContext) -> GarageComponent,
         search: (ComponentContext) -> SearchComponent,
-        onOpenReminderRules: () -> Unit
+        settings: (ComponentContext) -> SettingsComponent
     ): MainComponent = DefaultMainComponent(
         componentContext = ctx,
         garage = garage,
         search = search,
-        onOpenReminderRules = onOpenReminderRules
+        settings = settings
     )
 }

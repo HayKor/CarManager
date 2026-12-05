@@ -29,6 +29,7 @@ import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.model.DateRange
 import ru.haykor.carmanager.core.domain.model.SearchFilters
+import ru.haykor.carmanager.core.domain.model.ServiceCategory
 import ru.haykor.carmanager.core.domain.repository.CarRepository
 import ru.haykor.carmanager.core.domain.repository.ServiceCategoryRepository
 import ru.haykor.carmanager.core.domain.usecase.SearchCarsRecordsUseCase
@@ -167,8 +168,24 @@ class DefaultSearchComponent(
             carRepository.observeCars(),
             categoryRepository.observeAll()
         ) { cars, categories -> cars to categories }
-            .onEach { (cars, categories) -> reduce(SearchMutation.OptionsLoaded(cars, categories)) }
+            .onEach { (cars, categories) ->
+                pruneDeletedCategories(categories)
+                reduce(SearchMutation.OptionsLoaded(cars, categories))
+            }
             .launchIn(scope)
+    }
+
+    private fun pruneDeletedCategories(categories: List<ServiceCategory>) {
+        if (categories.isEmpty()) return
+        val validIds = categories.mapTo(hashSetOf()) { it.id }
+        val currentFilters = filtersFlow.value
+        val prunedFilters = currentFilters.copy(categories = currentFilters.categories.intersect(validIds))
+        if (prunedFilters != currentFilters) {
+            filtersFlow.update { prunedFilters }
+            reduce(SearchMutation.FiltersPruned(validIds))
+        } else if (state.value.draftFilters.categories.any { it !in validIds }) {
+            reduce(SearchMutation.FiltersPruned(validIds))
+        }
     }
 
     private fun applyFilters(filters: SearchFilters) {

@@ -12,10 +12,12 @@ dependencies:
   # features
   - //feature/car: exported
   - //feature/carEditor: exported
+  - //feature/categories: exported
   - //feature/garage: exported
   - //feature/reminders: exported
   - //feature/serviceEditor: exported
   - //feature/search: exported
+  - //feature/settings: exported
   # libs
   - $libs.androidx.activity.compose
   - $libs.androidx.core.ktx
