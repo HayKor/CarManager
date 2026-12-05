@@ -8,24 +8,13 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import dev.zacsweers.metro.Inject
 import org.jetbrains.compose.resources.getString
-import ru.haykor.carmanager.MainActivity
-import ru.haykor.carmanager.Res
+import ru.haykor.carmanager.*
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.model.ReminderLevel
 import ru.haykor.carmanager.core.domain.model.ReminderNotification
 import ru.haykor.carmanager.core.domain.model.ReminderNotificationItem
 import ru.haykor.carmanager.core.ui.formatNumber
 import ru.haykor.carmanager.core.ui.title
-import ru.haykor.carmanager.reminders_days_left
-import ru.haykor.carmanager.reminders_days_overdue
-import ru.haykor.carmanager.reminders_estimated
-import ru.haykor.carmanager.reminders_km_left
-import ru.haykor.carmanager.reminders_km_overdue
-import ru.haykor.carmanager.reminders_notification_item
-import ru.haykor.carmanager.reminders_notification_more
-import ru.haykor.carmanager.reminders_snooze
-import ru.haykor.carmanager.reminders_status_overdue
-import ru.haykor.carmanager.reminders_status_soon
 import kotlin.math.absoluteValue
 
 @Inject

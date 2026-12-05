@@ -91,12 +91,10 @@ private fun CarReminderBadge(level: ReminderLevel?, modifier: Modifier = Modifie
     val description = stringResource(
         if (isOverdue) Res.string.garage_reminder_overdue else Res.string.garage_reminder_soon
     )
-    val outline = if (isOverdue) Modifier else Modifier.border(1.dp, colors.content, CircleShape)
     Box(
         modifier = modifier
             .size(16.dp)
             .background(colors.container, CircleShape)
-            .then(outline)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
