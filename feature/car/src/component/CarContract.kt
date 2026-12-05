@@ -70,6 +70,7 @@ sealed interface CarMutation {
     data class RecordsLoaded(val records: List<ServiceRecordDetails>) : CarMutation
     data class RemindersLoaded(val items: List<ReminderStatus>) : CarMutation
     data class SnoozedUntilChanged(val until: Long?) : CarMutation
+    data class SnoozeSucceeded(val until: Long?) : CarMutation
     data class SetIsSnoozing(val value: Boolean) : CarMutation
 
     data object ShowMileageDialog : CarMutation
@@ -91,6 +92,8 @@ object CarReducer {
         is CarMutation.RemindersLoaded -> state.copy(remindersSection = RemindersSection.Loaded(mutation.items))
 
         is CarMutation.SnoozedUntilChanged -> state.copy(snoozedUntil = mutation.until)
+
+        is CarMutation.SnoozeSucceeded -> state.copy(snoozedUntil = mutation.until, isSnoozing = false)
 
         is CarMutation.SetIsSnoozing -> state.copy(isSnoozing = mutation.value)
 

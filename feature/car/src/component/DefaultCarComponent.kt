@@ -4,16 +4,16 @@ import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.update
+import com.arkivanov.essenty.lifecycle.doOnResume
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.ServiceRecordId
@@ -102,9 +102,15 @@ class DefaultCarComponent(
         }
     }
 
+    private var snoozeObservation: Job? = null
+    private var snoozeExpiry: Job? = null
+
     init {
         loadCarWithRecords()
         observeSnooze()
+        lifecycle.doOnResume {
+            state.value.snoozedUntil?.let { updateSnoozedUntil(it) }
+        }
     }
 
     private fun loadCarWithRecords() {
@@ -121,21 +127,32 @@ class DefaultCarComponent(
         }
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeSnooze() {
-        scope.launch {
-            reminderRepository.observeSnoozedUntil(id)
-                .transformLatest { until ->
-                    if (until != null) {
-                        val remaining = until - clock.now().toEpochMilliseconds()
-                        if (remaining > 0) {
-                            emit(until)
-                            delay(remaining)
-                        }
-                    }
-                    emit(null)
-                }
-                .collect { reduce(CarMutation.SnoozedUntilChanged(it)) }
+        snoozeObservation = scope.launch {
+            reminderRepository.observeSnoozedUntil(id).collect { updateSnoozedUntil(it) }
+        }
+    }
+
+    private fun updateSnoozedUntil(until: Long?, saveCompleted: Boolean = false) {
+        snoozeExpiry?.cancel()
+        val remaining = until?.minus(clock.now().toEpochMilliseconds()) ?: 0L
+        val activeUntil = until?.takeIf { remaining > 0 }
+        val mutation = if (saveCompleted) {
+            CarMutation.SnoozeSucceeded(activeUntil)
+        } else {
+            CarMutation.SnoozedUntilChanged(activeUntil)
+        }
+        reduce(mutation)
+
+        snoozeExpiry = activeUntil?.let { deadline ->
+            scope.launch {
+                var waitMillis = remaining
+                do {
+                    delay(waitMillis)
+                    waitMillis = deadline - clock.now().toEpochMilliseconds()
+                } while (waitMillis > 0)
+                reduce(CarMutation.SnoozedUntilChanged(null))
+            }
         }
     }
 
@@ -147,10 +164,18 @@ class DefaultCarComponent(
 
         reduce(CarMutation.SetIsSnoozing(true))
         scope.launch {
-            val result = reminderSnoozer.snooze(id)
-            reduce(CarMutation.SetIsSnoozing(false))
-            if (result is DataResult.Failure) {
-                _events.send(CarEvent.SnoozeFailed(result.error))
+            when (val result = reminderSnoozer.snooze(id)) {
+                is DataResult.Success -> {
+                    // Requery after commit so a late pre-write emission cannot undo the success.
+                    snoozeObservation?.cancel()
+                    updateSnoozedUntil(result.data, saveCompleted = true)
+                    observeSnooze()
+                }
+
+                is DataResult.Failure -> {
+                    reduce(CarMutation.SetIsSnoozing(false))
+                    _events.send(CarEvent.SnoozeFailed(result.error))
+                }
             }
         }
     }

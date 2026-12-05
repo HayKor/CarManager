@@ -4,10 +4,14 @@ import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import com.arkivanov.essenty.lifecycle.destroy
 import com.arkivanov.essenty.lifecycle.resume
+import com.arkivanov.essenty.lifecycle.stop
 import junit.framework.TestCase.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -32,8 +36,10 @@ import ru.haykor.carmanager.core.domain.fixtures.aCategory
 import ru.haykor.carmanager.core.domain.fixtures.aRecord
 import ru.haykor.carmanager.core.domain.fixtures.clock
 import ru.haykor.carmanager.core.domain.model.ReminderLevel
+import ru.haykor.carmanager.core.domain.model.ReminderPlan
 import ru.haykor.carmanager.core.domain.model.ReminderRule
 import ru.haykor.carmanager.core.domain.repository.CarReminderSnoozer
+import ru.haykor.carmanager.core.domain.repository.ReminderRepository
 import ru.haykor.carmanager.core.domain.usecase.DeleteCarUseCase
 import ru.haykor.carmanager.core.domain.usecase.ObserveCarRemindersUseCase
 import ru.haykor.carmanager.core.domain.usecase.UpdateCarMileageUseCase
@@ -56,8 +62,9 @@ class DefaultCarComponentTest {
     private val deleteCar = DeleteCarUseCase(carRepository)
     private val scheduler = FakeReminderScheduler()
     private val reminderRepository = FakeReminderRepository()
+    private var clockOffsetMillis = 0L
     private val componentClock = object : Clock {
-        override fun now() = clock.now() + dispatcher.scheduler.currentTime.milliseconds
+        override fun now() = clock.now() + (dispatcher.scheduler.currentTime + clockOffsetMillis).milliseconds
     }
     private var snoozer = CarReminderSnoozer { id ->
         val until = (componentClock.now() + 7.days).toEpochMilliseconds()
@@ -259,6 +266,90 @@ class DefaultCarComponentTest {
     }
 
     @Test
+    fun `successful snooze is visible before Room and yields to a real clear`() = runTest(dispatcher) {
+        ruleRepository.emit(listOf(overdueRule))
+        val initialObservation = CompletableDeferred<Unit>()
+        val currentObservation = CompletableDeferred<Unit>()
+        var firstCollection = true
+        val repository = object : ReminderRepository by reminderRepository {
+            override fun observeSnoozedUntil(carId: CarId) = flow {
+                val deadlines = reminderRepository.observeSnoozedUntil(carId)
+                if (firstCollection) {
+                    firstCollection = false
+                    val initial = deadlines.first()
+                    initialObservation.await()
+                    emit(initial)
+                }
+                currentObservation.await()
+                emitAll(deadlines)
+            }
+        }
+        val component = createComponent(repository = repository)
+        runCurrent()
+        val until = componentClock.now().toEpochMilliseconds() + 604_800_000L
+
+        component.accept(CarIntent.SnoozeClicked)
+        runCurrent()
+
+        assertEquals(until, component.state.value.snoozedUntil)
+        assertFalse(component.state.value.isSnoozing)
+        component.accept(CarIntent.SnoozeClicked)
+        runCurrent()
+        assertEquals(listOf(defaultCar.id to until), reminderRepository.snoozed)
+
+        initialObservation.complete(Unit)
+        runCurrent()
+        assertEquals(until, component.state.value.snoozedUntil)
+
+        reminderRepository.apply(
+            ReminderPlan(
+                notifications = emptyList(),
+                cancelCarIds = emptyList(),
+                logUpserts = emptyList(),
+                logDeletes = emptyList(),
+                snoozeClears = listOf(defaultCar.id)
+            )
+        )
+        currentObservation.complete(Unit)
+        runCurrent()
+        assertNull(component.state.value.snoozedUntil)
+    }
+
+    @Test
+    fun `resuming rechecks wall clock and expires without a Room update`() = runTest(dispatcher) {
+        val until = componentClock.now().toEpochMilliseconds() + 100
+        reminderRepository.snooze(defaultCar.id, until)
+        val component = createComponent()
+        runCurrent()
+        assertEquals(until, component.state.value.snoozedUntil)
+
+        lifecycle.stop()
+        clockOffsetMillis = 200
+        lifecycle.resume()
+        runCurrent()
+
+        assertNull(component.state.value.snoozedUntil)
+    }
+
+    @Test
+    fun `expiry timer rechecks the deadline when the wall clock moved back`() = runTest(dispatcher) {
+        val until = componentClock.now().toEpochMilliseconds() + 100
+        reminderRepository.snooze(defaultCar.id, until)
+        val component = createComponent()
+        runCurrent()
+        assertEquals(until, component.state.value.snoozedUntil)
+
+        clockOffsetMillis = -100
+        advanceTimeBy(100L)
+        runCurrent()
+        assertEquals(until, component.state.value.snoozedUntil)
+
+        advanceTimeBy(100L)
+        runCurrent()
+        assertNull(component.state.value.snoozedUntil)
+    }
+
+    @Test
     fun `changed persisted snooze replaces the old expiry timer`() = runTest(dispatcher) {
         ruleRepository.emit(listOf(overdueRule))
         val now = componentClock.now().toEpochMilliseconds()
@@ -324,7 +415,10 @@ class DefaultCarComponentTest {
     private fun reminderLevel(component: CarComponent): ReminderLevel =
         assertIs<RemindersSection.Loaded>(component.state.value.remindersSection).items.single().level
 
-    private fun createComponent(id: CarId = defaultCar.id, onOpenReminderRules: () -> Unit = {}) = DefaultCarComponent(
+    private fun createComponent(
+        repository: ReminderRepository = reminderRepository,
+        onOpenReminderRules: () -> Unit = {}
+    ) = DefaultCarComponent(
         componentContext = DefaultComponentContext(lifecycle),
         carRepository = carRepository,
         recordRepository = recordRepository,
@@ -338,10 +432,10 @@ class DefaultCarComponentTest {
         ),
         updateMileage = UpdateCarMileageUseCase(carRepository),
         scheduler = scheduler,
-        reminderRepository = reminderRepository,
+        reminderRepository = repository,
         reminderSnoozer = snoozer,
         clock = componentClock,
-        id = id,
+        id = defaultCar.id,
         onBack = { closeCount++ },
         onOpenEdit = {},
         onOpenRecord = {},
