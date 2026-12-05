@@ -8,8 +8,10 @@ import ru.haykor.carmanager.core.domain.error.ReminderRuleError
 data class ReminderRuleEditorState(
     val categoryId: ServiceCategoryId,
     val categoryName: String,
+    val enabledOnSave: Boolean,
     val intervalKm: String = "",
     val intervalMonths: String = "",
+    val isSaving: Boolean = false,
     val error: ReminderRuleError? = null
 )
 

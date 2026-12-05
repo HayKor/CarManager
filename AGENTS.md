@@ -297,7 +297,7 @@ internal fun FooContent(state: FooState, onIntent: (FooIntent) -> Unit, modifier
 - `core/ui` for app-specific pieces: `CarCard`, `ServiceRecordRow`, theme, `formatNumber`, `formatDate`, `Car.title`, `DataError.toUiText()`.
 - Field errors are mapped to strings in the feature UI (`CarFieldError.message`, `RecordFieldError.message`).
 - Icons are Compose resources (`Res.drawable.*`), not `material-icons`.
-- Lists: `LazyColumn` + stable `key`; segmented shapes via `cmSegmentShape(index, count)`.
+- Lists: `LazyColumn` + stable `key`. For related rows use both `cmSegmentShape(index, count)` and `CmSegmentedGap`.
 - Edge-to-edge is enabled in `MainActivity`; respect Scaffold insets. `windowSoftInputMode=adjustResize`.
 - Forms: always `FormTextField` (handles error/hint + real focus loss). Keep focus/back behavior local to UI.
 - Previews: `@Preview` + `AppTheme` + fake state; no components, no repositories.

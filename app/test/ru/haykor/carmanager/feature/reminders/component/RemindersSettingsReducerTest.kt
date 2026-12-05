@@ -5,6 +5,8 @@ import ru.haykor.carmanager.core.domain.error.ReminderRuleError
 import ru.haykor.carmanager.core.domain.fixtures.aCategory
 import ru.haykor.carmanager.core.domain.model.ReminderRule
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class RemindersSettingsReducerTest {
 
@@ -47,13 +49,14 @@ class RemindersSettingsReducerTest {
             rows = listOf(CategoryRuleRow(category, rule)),
             editor = ReminderRuleEditorState(
                 categoryId = category.id,
-                categoryName = category.name
+                categoryName = category.name,
+                enabledOnSave = true
             )
         )
 
         val next = RemindersSettingsReducer.reduce(
             state,
-            RemindersSettingsMutation.SaveFailed(ReminderRuleError.AtLeastOneIntervalRequired)
+            RemindersSettingsMutation.SaveFailed(category.id, ReminderRuleError.AtLeastOneIntervalRequired)
         )
 
         assertEquals(ReminderRuleError.AtLeastOneIntervalRequired, next.editor?.error)
@@ -62,10 +65,29 @@ class RemindersSettingsReducerTest {
     }
 
     @Test
+    fun `a matching Room emission cannot finish a save before the write returns`() {
+        val original = rule.copy(enabled = false)
+        val updated = original.copy(intervalKm = 12_000L)
+        val state = RemindersSettingsState(isLoading = false, rows = listOf(CategoryRuleRow(category, original)))
+        val started = RemindersSettingsReducer.reduce(state, RemindersSettingsMutation.SaveStarted(updated))
+
+        val observed = RemindersSettingsReducer.reduce(
+            started,
+            RemindersSettingsMutation.RowsLoaded(listOf(CategoryRuleRow(category, updated)))
+        )
+        assertNotNull(observed.rows.single().pendingSave)
+
+        val finished = RemindersSettingsReducer.reduce(observed, RemindersSettingsMutation.SaveSucceeded(category.id))
+        assertNull(finished.rows.single().pendingSave)
+        assertEquals(updated, finished.rows.single().rule)
+    }
+
+    @Test
     fun `editor save trims and parses km and months`() {
         val editor = ReminderRuleEditorState(
             categoryId = category.id,
             categoryName = category.name,
+            enabledOnSave = true,
             intervalKm = " 10000 ",
             intervalMonths = " 6 "
         )
@@ -78,6 +100,7 @@ class RemindersSettingsReducerTest {
         val editor = ReminderRuleEditorState(
             categoryId = category.id,
             categoryName = category.name,
+            enabledOnSave = true,
             intervalKm = "abc",
             intervalMonths = ""
         )
@@ -93,6 +116,7 @@ class RemindersSettingsReducerTest {
         val editor = ReminderRuleEditorState(
             categoryId = category.id,
             categoryName = category.name,
+            enabledOnSave = true,
             intervalKm = " ",
             intervalMonths = ""
         )

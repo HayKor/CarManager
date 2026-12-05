@@ -13,14 +13,24 @@ import ru.haykor.carmanager.core.domain.model.ServiceCategory
 data class RemindersSettingsState(
     val isLoading: Boolean = true,
     val rows: List<CategoryRuleRow> = emptyList(),
-    val editor: ReminderRuleEditorState? = null,
-    val isSaving: Boolean = false
+    val editor: ReminderRuleEditorState? = null
 )
 
 @Stable
-data class CategoryRuleRow(val category: ServiceCategory, val rule: ReminderRule?)
+data class CategoryRuleRow(
+    val category: ServiceCategory,
+    val observedRule: ReminderRule?,
+    val pendingSave: PendingCategoryRuleSave? = null
+) {
+    val rule: ReminderRule?
+        get() = pendingSave?.rule ?: observedRule
+}
+
+@Stable
+data class PendingCategoryRuleSave(val rule: ReminderRule, val isPersisted: Boolean = false)
 
 sealed interface RemindersSettingsIntent {
+    data object BackClicked : RemindersSettingsIntent
     data class Toggled(val categoryId: ServiceCategoryId, val enabled: Boolean) : RemindersSettingsIntent
     data class EditClicked(val categoryId: ServiceCategoryId) : RemindersSettingsIntent
     data class IntervalKmChanged(val value: String) : RemindersSettingsIntent
@@ -33,6 +43,7 @@ sealed interface RemindersSettingsIntent {
 }
 
 sealed interface RemindersSettingsEvent {
+    data object RuleEnabled : RemindersSettingsEvent
     data class SaveFailed(val error: ReminderRuleError) : RemindersSettingsEvent
 }
 
@@ -54,9 +65,9 @@ sealed interface RemindersSettingsMutation {
     data object EditorDismissed : RemindersSettingsMutation
     data class IntervalKmChanged(val value: String) : RemindersSettingsMutation
     data class IntervalMonthsChanged(val value: String) : RemindersSettingsMutation
-    data object SaveStarted : RemindersSettingsMutation
-    data object SaveSucceeded : RemindersSettingsMutation
-    data class SaveFailed(val error: ReminderRuleError) : RemindersSettingsMutation
+    data class SaveStarted(val rule: ReminderRule) : RemindersSettingsMutation
+    data class SaveSucceeded(val categoryId: ServiceCategoryId) : RemindersSettingsMutation
+    data class SaveFailed(val categoryId: ServiceCategoryId, val error: ReminderRuleError) : RemindersSettingsMutation
 }
 
 object RemindersSettingsReducer {
@@ -64,7 +75,16 @@ object RemindersSettingsReducer {
     fun reduce(state: RemindersSettingsState, mutation: RemindersSettingsMutation): RemindersSettingsState =
         when (mutation) {
             is RemindersSettingsMutation.RowsLoaded -> {
-                state.copy(isLoading = false, rows = mutation.rows)
+                // Room may emit before or after the write returns. Only drop the optimistic rule once both agree.
+                val rows = mutation.rows.map { loaded ->
+                    val pending = state.rows.firstOrNull { it.category.id == loaded.category.id }?.pendingSave
+                    if (pending == null || (pending.isPersisted && pending.rule == loaded.observedRule)) {
+                        loaded
+                    } else {
+                        loaded.copy(pendingSave = pending)
+                    }
+                }
+                state.copy(isLoading = false, rows = rows)
             }
 
             is RemindersSettingsMutation.EditorOpened -> {
@@ -83,18 +103,38 @@ object RemindersSettingsReducer {
                 state.copy(editor = state.editor?.copy(intervalMonths = mutation.value))
             }
 
-            RemindersSettingsMutation.SaveStarted -> {
-                state.copy(isSaving = true, editor = state.editor?.copy(error = null))
+            is RemindersSettingsMutation.SaveStarted -> {
+                val categoryId = mutation.rule.categoryId
+                state.updateRow(categoryId) { row ->
+                    row.copy(pendingSave = PendingCategoryRuleSave(mutation.rule))
+                }.copy(editor = state.editorFor(categoryId) { it.copy(isSaving = true, error = null) })
             }
 
-            RemindersSettingsMutation.SaveSucceeded -> {
-                state.copy(isSaving = false, editor = null)
+            is RemindersSettingsMutation.SaveSucceeded -> {
+                state.updateRow(mutation.categoryId) { row ->
+                    val pending = row.pendingSave
+                    row.copy(
+                        pendingSave = if (pending?.rule == row.observedRule) null else pending?.copy(isPersisted = true)
+                    )
+                }.copy(editor = state.editorFor(mutation.categoryId) { null })
             }
 
             is RemindersSettingsMutation.SaveFailed -> {
-                state.copy(isSaving = false, editor = state.editor?.copy(error = mutation.error))
+                state.updateRow(mutation.categoryId) { row ->
+                    row.copy(pendingSave = null)
+                }.copy(editor = state.editorFor(mutation.categoryId) { it.copy(isSaving = false, error = mutation.error) })
             }
         }
+
+    private inline fun RemindersSettingsState.updateRow(
+        categoryId: ServiceCategoryId,
+        update: (CategoryRuleRow) -> CategoryRuleRow
+    ) = copy(rows = rows.map { row -> if (row.category.id == categoryId) update(row) else row })
+
+    private inline fun RemindersSettingsState.editorFor(
+        categoryId: ServiceCategoryId,
+        update: (ReminderRuleEditorState) -> ReminderRuleEditorState?
+    ) = if (editor?.categoryId == categoryId) update(editor) else editor
 
     fun togglePlan(row: CategoryRuleRow, enabled: Boolean): ReminderTogglePlan {
         val rule = row.rule
@@ -119,6 +159,6 @@ interface RemindersSettingsComponent {
     fun accept(intent: RemindersSettingsIntent)
 
     fun interface Factory {
-        fun create(ctx: ComponentContext): RemindersSettingsComponent
+        fun create(ctx: ComponentContext, onBack: () -> Unit): RemindersSettingsComponent
     }
 }

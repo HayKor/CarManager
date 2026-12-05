@@ -10,14 +10,18 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -33,8 +37,12 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -42,15 +50,20 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import ru.haykor.carmanager.Res
+import ru.haykor.carmanager.chevron_left
+import ru.haykor.carmanager.core.designsystem.CmNavRow
 import ru.haykor.carmanager.core.designsystem.CmSectionHeader
+import ru.haykor.carmanager.core.designsystem.CmSegmentedGap
 import ru.haykor.carmanager.core.designsystem.LocalSpacing
-import ru.haykor.carmanager.core.domain.ServiceCategoryId
+import ru.haykor.carmanager.core.designsystem.cmSegmentShape
 import ru.haykor.carmanager.core.domain.error.ReminderRuleError
 import ru.haykor.carmanager.core.domain.model.ReminderRule
 import ru.haykor.carmanager.core.presentation.coroutines.ObserveAsEvents
 import ru.haykor.carmanager.core.ui.formatNumber
+import ru.haykor.carmanager.edit
 import ru.haykor.carmanager.error_reminder_interval_invalid
 import ru.haykor.carmanager.error_reminder_interval_required
 import ru.haykor.carmanager.error_unknown
@@ -61,6 +74,8 @@ import ru.haykor.carmanager.feature.reminders.component.RemindersSettingsCompone
 import ru.haykor.carmanager.feature.reminders.component.RemindersSettingsEvent
 import ru.haykor.carmanager.feature.reminders.component.RemindersSettingsIntent
 import ru.haykor.carmanager.feature.reminders.component.RemindersSettingsState
+import ru.haykor.carmanager.go_back
+import ru.haykor.carmanager.settings_edit_reminder_rule
 import ru.haykor.carmanager.settings_interval_km
 import ru.haykor.carmanager.settings_interval_months
 import ru.haykor.carmanager.settings_interval_not_set
@@ -68,8 +83,19 @@ import ru.haykor.carmanager.settings_interval_separator
 import ru.haykor.carmanager.settings_notifications_off
 import ru.haykor.carmanager.settings_notifications_off_description
 import ru.haykor.carmanager.settings_open_notification_settings
+import ru.haykor.carmanager.settings_reminder_rules
 import ru.haykor.carmanager.settings_section_reminders
-import ru.haykor.carmanager.title_settings
+
+@Composable
+fun ReminderRulesSettingsSection(onOpenReminderRules: () -> Unit, modifier: Modifier = Modifier) {
+    val spacing = LocalSpacing.current
+    Column(modifier = modifier.padding(horizontal = spacing.md)) {
+        CmSectionHeader(stringResource(Res.string.settings_section_reminders))
+        CmNavRow(onClick = onOpenReminderRules, shape = cmSegmentShape(index = 0, count = 1)) {
+            Text(stringResource(Res.string.settings_reminder_rules))
+        }
+    }
+}
 
 @Composable
 fun RemindersSettingsScreen(component: RemindersSettingsComponent, modifier: Modifier = Modifier) {
@@ -86,6 +112,12 @@ fun RemindersSettingsScreen(component: RemindersSettingsComponent, modifier: Mod
 
     ObserveAsEvents(component.events) { event ->
         when (event) {
+            RemindersSettingsEvent.RuleEnabled -> {
+                if (shouldRequestNotificationPermission(context, notificationsEnabled.value)) {
+                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+
             is RemindersSettingsEvent.SaveFailed -> {
                 Toast.makeText(context, getString(event.error.toMessageRes()), Toast.LENGTH_SHORT).show()
             }
@@ -96,12 +128,6 @@ fun RemindersSettingsScreen(component: RemindersSettingsComponent, modifier: Mod
         state = state,
         notificationsEnabled = notificationsEnabled.value,
         onIntent = component::accept,
-        onToggle = { categoryId, enabled ->
-            if (enabled && shouldRequestNotificationPermission(context, notificationsEnabled.value)) {
-                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-            component.accept(RemindersSettingsIntent.Toggled(categoryId, enabled))
-        },
         onOpenNotificationSettings = { context.startActivity(notificationSettingsIntent(context)) },
         modifier = modifier
     )
@@ -112,7 +138,6 @@ internal fun RemindersSettingsContent(
     state: RemindersSettingsState,
     notificationsEnabled: Boolean,
     onIntent: (RemindersSettingsIntent) -> Unit,
-    onToggle: (ServiceCategoryId, Boolean) -> Unit,
     onOpenNotificationSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -125,7 +150,15 @@ internal fun RemindersSettingsContent(
                     containerColor = MaterialTheme.colorScheme.background,
                     scrolledContainerColor = MaterialTheme.colorScheme.background
                 ),
-                title = { Text(stringResource(Res.string.title_settings)) }
+                navigationIcon = {
+                    IconButton(onClick = { onIntent(RemindersSettingsIntent.BackClicked) }) {
+                        Icon(
+                            painter = painterResource(Res.drawable.chevron_left),
+                            contentDescription = stringResource(Res.string.go_back)
+                        )
+                    }
+                },
+                title = { Text(stringResource(Res.string.settings_reminder_rules)) }
             )
         },
         modifier = modifier.fillMaxSize()
@@ -137,7 +170,7 @@ internal fun RemindersSettingsContent(
                 top = padding.calculateTopPadding(),
                 bottom = padding.calculateBottomPadding() + spacing.md
             ),
-            verticalArrangement = Arrangement.spacedBy(spacing.xxs),
+            verticalArrangement = Arrangement.spacedBy(CmSegmentedGap),
             modifier = Modifier.fillMaxSize()
         ) {
             if (!notificationsEnabled) {
@@ -146,16 +179,12 @@ internal fun RemindersSettingsContent(
                 }
             }
 
-            item(key = "reminders_header") {
-                CmSectionHeader(stringResource(Res.string.settings_section_reminders))
-            }
-
-            items(state.rows, key = { it.category.id.value }) { row ->
+            itemsIndexed(state.rows, key = { _, row -> row.category.id.value }) { index, row ->
                 ReminderRuleRow(
                     row = row,
-                    enabled = !state.isSaving,
+                    shape = cmSegmentShape(index, state.rows.size),
                     onEdit = { onIntent(RemindersSettingsIntent.EditClicked(row.category.id)) },
-                    onToggle = { enabled -> onToggle(row.category.id, enabled) }
+                    onToggle = { enabled -> onIntent(RemindersSettingsIntent.Toggled(row.category.id, enabled)) }
                 )
             }
         }
@@ -164,30 +193,38 @@ internal fun RemindersSettingsContent(
     state.editor?.let { editor ->
         ReminderRuleEditor(
             editor = editor,
-            isSaving = state.isSaving,
             onIntent = onIntent
         )
     }
 }
 
 @Composable
-private fun ReminderRuleRow(row: CategoryRuleRow, enabled: Boolean, onEdit: () -> Unit, onToggle: (Boolean) -> Unit) {
+private fun ReminderRuleRow(row: CategoryRuleRow, shape: Shape, onEdit: () -> Unit, onToggle: (Boolean) -> Unit) {
     val spacing = LocalSpacing.current
+    val enabled = row.pendingSave == null
+    val checked = row.rule?.enabled == true
 
     ListItem(
         supportingContent = { Text(intervalSummary(row.rule)) },
         trailingContent = {
-            Switch(
-                checked = row.rule?.enabled == true,
-                onCheckedChange = onToggle,
-                enabled = enabled,
-                modifier = Modifier.padding(start = spacing.xs)
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+                IconButton(onClick = onEdit, enabled = enabled) {
+                    Icon(
+                        painter = painterResource(Res.drawable.edit),
+                        contentDescription = stringResource(Res.string.settings_edit_reminder_rule, row.category.name)
+                    )
+                }
+            }
         },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled, onClick = onEdit)
+            .clip(shape)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onToggle)
     ) {
         Text(row.category.name)
     }
@@ -229,7 +266,6 @@ private fun NotificationsOffBanner(onOpenSettings: () -> Unit) {
 @Composable
 private fun ReminderRuleEditor(
     editor: ReminderRuleEditorState,
-    isSaving: Boolean,
     onIntent: (RemindersSettingsIntent) -> Unit
 ) {
     ReminderRuleDialog(
@@ -237,7 +273,7 @@ private fun ReminderRuleEditor(
         intervalKm = editor.intervalKm,
         intervalMonths = editor.intervalMonths,
         error = editor.error?.let { stringResource(it.toMessageRes()) },
-        isSaving = isSaving,
+        isSaving = editor.isSaving,
         onIntervalKmChange = { onIntent(RemindersSettingsIntent.IntervalKmChanged(it)) },
         onIntervalMonthsChange = { onIntent(RemindersSettingsIntent.IntervalMonthsChanged(it)) },
         onSave = { onIntent(RemindersSettingsIntent.SaveClicked) },

@@ -1,6 +1,7 @@
 package ru.haykor.carmanager.feature.main.component
 
 import com.arkivanov.decompose.ComponentContext
+import com.arkivanov.decompose.router.children.ChildNavState.Status
 import com.arkivanov.decompose.router.pages.ChildPages
 import com.arkivanov.decompose.router.pages.Pages
 import com.arkivanov.decompose.router.pages.PagesNavigation
@@ -9,14 +10,13 @@ import com.arkivanov.decompose.router.pages.select
 import com.arkivanov.decompose.value.Value
 import kotlinx.serialization.Serializable
 import ru.haykor.carmanager.feature.garage.component.GarageComponent
-import ru.haykor.carmanager.feature.reminders.component.RemindersSettingsComponent
 import ru.haykor.carmanager.feature.search.component.SearchComponent
 
 class DefaultMainComponent(
     componentContext: ComponentContext,
     private val garage: (ComponentContext) -> GarageComponent,
     private val search: (ComponentContext) -> SearchComponent,
-    private val settings: (ComponentContext) -> RemindersSettingsComponent
+    private val onOpenReminderRules: () -> Unit
 ) : MainComponent,
     ComponentContext by componentContext {
 
@@ -31,6 +31,9 @@ class DefaultMainComponent(
                     items = MainTab.entries.map { it.toConfig() },
                     selectedIndex = MainTab.Garage.ordinal
                 )
+            },
+            pageStatus = { index, pages ->
+                if (index == pages.selectedIndex) Status.RESUMED else Status.CREATED
             },
             handleBackButton = false,
             childFactory = ::child
@@ -56,7 +59,7 @@ class DefaultMainComponent(
     private fun child(config: Config, ctx: ComponentContext) = when (config) {
         Config.Garage -> MainComponent.Child.Garage(garage(ctx))
         Config.Search -> MainComponent.Child.Search(search(ctx))
-        Config.Settings -> MainComponent.Child.Settings(settings(ctx))
+        Config.Settings -> MainComponent.Child.Settings(onOpenReminderRules)
     }
 
     private fun MainTab.toConfig() = when (this) {

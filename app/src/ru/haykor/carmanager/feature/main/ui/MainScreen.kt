@@ -5,10 +5,12 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import com.arkivanov.decompose.extensions.compose.pages.ChildPages
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
@@ -23,7 +25,7 @@ import ru.haykor.carmanager.core.ui.transitionAnimation
 import ru.haykor.carmanager.feature.garage.ui.GarageScreen
 import ru.haykor.carmanager.feature.main.component.MainComponent
 import ru.haykor.carmanager.feature.main.component.MainTab
-import ru.haykor.carmanager.feature.reminders.ui.RemindersSettingsScreen
+import ru.haykor.carmanager.feature.reminders.ui.ReminderRulesSettingsSection
 import ru.haykor.carmanager.feature.search.ui.SearchScreen
 import ru.haykor.carmanager.garage_home
 import ru.haykor.carmanager.search
@@ -36,6 +38,8 @@ import ru.haykor.carmanager.tune
 fun MainScreen(component: MainComponent, modifier: Modifier = Modifier) {
     val pages by component.pages.subscribeAsState()
     val selectedTab = pages.items.getOrNull(pages.selectedIndex)?.instance?.tab ?: MainTab.Garage
+    // Keep off-screen scroll state when Main itself leaves composition for a root route.
+    val tabStateHolder = rememberSaveableStateHolder()
 
     Scaffold(
         bottomBar = {
@@ -49,7 +53,7 @@ fun MainScreen(component: MainComponent, modifier: Modifier = Modifier) {
     ) { innerPadding ->
         ChildPages(
             pages = component.pages,
-            onPageSelected = component::onPageSelected, // actually useless
+            onPageSelected = component::onPageSelected,
             pager = { modifier, state, key, pageContent ->
                 HorizontalPager(
                     state = state,
@@ -58,24 +62,21 @@ fun MainScreen(component: MainComponent, modifier: Modifier = Modifier) {
                     userScrollEnabled = false,
                     pageContent = pageContent
                 )
-            }, // no swipe but no manual state management. Win-win
+            },
             modifier = Modifier
                 .padding(innerPadding)
                 // Tab screens have their own Scaffold; consume the outer insets so they don't
                 // re-apply navigation bar padding above the bottom bar.
                 .consumeWindowInsets(innerPadding)
         ) { _, child ->
-            when (child) {
-                is MainComponent.Child.Garage -> {
-                    GarageScreen(child.component)
-                }
-
-                is MainComponent.Child.Search -> {
-                    SearchScreen(child.component)
-                }
-
-                is MainComponent.Child.Settings -> {
-                    RemindersSettingsScreen(child.component)
+            tabStateHolder.SaveableStateProvider(child.tab.name) {
+                when (child) {
+                    is MainComponent.Child.Garage -> GarageScreen(child.component)
+                    is MainComponent.Child.Search -> SearchScreen(child.component)
+                    is MainComponent.Child.Settings -> ReminderRulesSettingsSection(
+                        onOpenReminderRules = child.onOpenReminderRules,
+                        modifier = Modifier.fillMaxSize().statusBarsPadding()
+                    )
                 }
             }
         }

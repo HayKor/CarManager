@@ -45,6 +45,8 @@
     <!-- Settings -->
     <string name="title_settings">Settings</string>
     <string name="settings_section_reminders">Reminders</string>
+    <string name="settings_reminder_rules">Reminder rules</string>
+    <string name="settings_edit_reminder_rule">Edit %1$s rule</string>
     <string name="settings_interval_km">%1$s km</string>
     <string name="settings_interval_months">%1$d months</string>
     <string name="settings_interval_not_set">Not set</string>

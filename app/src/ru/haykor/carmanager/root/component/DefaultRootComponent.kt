@@ -107,7 +107,7 @@ class DefaultRootComponent(
                         onOpenRecord = { id -> navigation.pushNew(Config.ServiceEditor(EditorMode.Edit(id))) }
                     )
                 },
-                settings = { c -> remindersSettingsFactory.create(c) }
+                onOpenReminderRules = { navigation.pushNew(Config.ReminderRules) }
             )
         )
 
@@ -137,6 +137,10 @@ class DefaultRootComponent(
                 carId = config.carId,
                 onBack = { navigation.pop() }
             )
+        )
+
+        Config.ReminderRules -> RootComponent.Child.ReminderRules(
+            remindersSettingsFactory.create(ctx = ctx, onBack = { navigation.pop() })
         )
 
         is Config.ServiceEditor -> RootComponent.Child.ServiceEditor(
@@ -170,6 +174,9 @@ class DefaultRootComponent(
 
         @Serializable
         data class CarReminders(val carId: CarId) : Config
+
+        @Serializable
+        data object ReminderRules : Config
 
         @Serializable
         data class ServiceEditor(val mode: EditorMode) : Config
