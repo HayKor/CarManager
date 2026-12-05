@@ -38,7 +38,7 @@ import ru.haykor.carmanager.tune
 fun MainScreen(component: MainComponent, modifier: Modifier = Modifier) {
     val pages by component.pages.subscribeAsState()
     val selectedTab = pages.items.getOrNull(pages.selectedIndex)?.instance?.tab ?: MainTab.Garage
-    // Keep off-screen scroll state when Main itself leaves composition for a root route.
+    // Preserve each tab's saveable state across tab switches and configuration changes.
     val tabStateHolder = rememberSaveableStateHolder()
 
     Scaffold(
