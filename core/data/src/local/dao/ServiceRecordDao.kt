@@ -91,5 +91,8 @@ abstract class ServiceRecordDao {
     abstract fun observeByCar(carId: CarId): Flow<List<ServiceRecordWithCategory>>
 
     @Query("SELECT * FROM service_records")
+    abstract fun observeAll(): Flow<List<ServiceRecordEntity>>
+
+    @Query("SELECT * FROM service_records")
     abstract suspend fun getAll(): List<ServiceRecordEntity>
 }

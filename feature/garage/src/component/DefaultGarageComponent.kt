@@ -17,14 +17,14 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import ru.haykor.carmanager.core.domain.CarId
-import ru.haykor.carmanager.core.domain.repository.CarRepository
+import ru.haykor.carmanager.core.domain.usecase.ObserveGarageReminderLevelsUseCase
 import ru.haykor.carmanager.core.domain.usecase.SearchCarsUseCase
 import ru.haykor.carmanager.core.presentation.component.createComponentScope
 import kotlin.time.Duration.Companion.milliseconds
 
 class DefaultGarageComponent(
     componentContext: ComponentContext,
-    private val carRepository: CarRepository,
+    observeReminderLevels: ObserveGarageReminderLevelsUseCase,
     private val searchCars: SearchCarsUseCase,
     private val onOpenCar: (CarId) -> Unit,
     private val onAddCar: () -> Unit
@@ -40,6 +40,9 @@ class DefaultGarageComponent(
 
     init {
         observeCarsSearch()
+        observeReminderLevels()
+            .onEach { levels -> reduce(GarageMutation.ReminderLevelsChanged(levels)) }
+            .launchIn(scope)
     }
 
     override fun accept(intent: GarageIntent) = when (intent) {
@@ -84,9 +87,9 @@ class DefaultGarageComponent(
 @ContributesBinding(AppScope::class)
 @Inject
 class DefaultGarageComponentFactory(
-    private val carRepository: CarRepository,
+    private val observeReminderLevels: ObserveGarageReminderLevelsUseCase,
     private val searchCars: SearchCarsUseCase
 ) : GarageComponent.Factory {
     override fun create(ctx: ComponentContext, onOpenCar: (CarId) -> Unit, onAddCar: () -> Unit): GarageComponent =
-        DefaultGarageComponent(ctx, carRepository, searchCars, onOpenCar, onAddCar)
+        DefaultGarageComponent(ctx, observeReminderLevels, searchCars, onOpenCar, onAddCar)
 }

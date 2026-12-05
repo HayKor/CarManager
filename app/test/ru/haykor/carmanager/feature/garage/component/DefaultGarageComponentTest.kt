@@ -15,7 +15,16 @@ import org.junit.Before
 import org.junit.Test
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.fixtures.FakeCarRepository
+import ru.haykor.carmanager.core.domain.fixtures.FakeReminderRuleRepository
+import ru.haykor.carmanager.core.domain.fixtures.FakeServiceCategoryRepository
+import ru.haykor.carmanager.core.domain.fixtures.FakeServiceRecordRepository
 import ru.haykor.carmanager.core.domain.fixtures.aCar
+import ru.haykor.carmanager.core.domain.fixtures.aCategory
+import ru.haykor.carmanager.core.domain.fixtures.aRecord
+import ru.haykor.carmanager.core.domain.fixtures.clock
+import ru.haykor.carmanager.core.domain.model.ReminderLevel
+import ru.haykor.carmanager.core.domain.model.ReminderRule
+import ru.haykor.carmanager.core.domain.usecase.ObserveGarageReminderLevelsUseCase
 import ru.haykor.carmanager.core.domain.usecase.SearchCarsUseCase
 import kotlin.test.assertEquals
 
@@ -25,6 +34,14 @@ class DefaultGarageComponentTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val car = aCar(brand = "Nissan", model = "Qashqai")
     private val repository = FakeCarRepository(listOf(car))
+    private val oil = aCategory(name = "Oil Change")
+    private val records = FakeServiceRecordRepository(
+        listOf(aRecord(carId = car.id, categoryId = oil.id, atMileage = 90_000)),
+        oil
+    )
+    private val rules = FakeReminderRuleRepository(
+        listOf(ReminderRule(oil.id, null, intervalKm = 10_000, intervalMonths = null, enabled = true))
+    )
 
     @Before
     fun setUp() {
@@ -43,7 +60,7 @@ class DefaultGarageComponentTest {
         advanceTimeBy(301)
         runCurrent()
 
-        assertEquals(1, repository.observeCarsCalls)
+        assertEquals(2, repository.observeCarsCalls)
         assertEquals(GarageState.Content.Cars(listOf(car)), component.state.value.content)
     }
 
@@ -65,9 +82,33 @@ class DefaultGarageComponentTest {
         advanceTimeBy(301)
         runCurrent()
 
-        assertEquals(2, repository.observeCarsCalls)
+        assertEquals(3, repository.observeCarsCalls)
         assertEquals("", component.state.value.query)
         assertEquals(GarageState.Content.Cars(listOf(car)), component.state.value.content)
+    }
+
+    @Test
+    fun `search filters cards without losing or reloading reminder levels`() = runTest(dispatcher) {
+        val component = createComponent()
+        runCurrent()
+        assertEquals(mapOf(car.id to ReminderLevel.OVERDUE), component.state.value.reminderLevels)
+
+        advanceTimeBy(301)
+        runCurrent()
+        assertEquals(GarageState.Content.Cars(listOf(car)), component.state.value.content)
+
+        component.accept(GarageIntent.QueryChanged("Honda"))
+        advanceTimeBy(301)
+        runCurrent()
+        assertEquals(GarageState.Content.EmptySearch("Honda"), component.state.value.content)
+        assertEquals(mapOf(car.id to ReminderLevel.OVERDUE), component.state.value.reminderLevels)
+
+        component.accept(GarageIntent.ClearQueryClicked)
+        advanceTimeBy(301)
+        runCurrent()
+        assertEquals(GarageState.Content.Cars(listOf(car)), component.state.value.content)
+        assertEquals(mapOf(car.id to ReminderLevel.OVERDUE), component.state.value.reminderLevels)
+        assertEquals(3, repository.observeCarsCalls)
     }
 
     @Test
@@ -104,7 +145,13 @@ class DefaultGarageComponentTest {
 
     private fun createComponent(onOpenCar: (CarId) -> Unit = {}, onAddCar: () -> Unit = {}) = DefaultGarageComponent(
         componentContext = DefaultComponentContext(LifecycleRegistry()),
-        carRepository = repository,
+        observeReminderLevels = ObserveGarageReminderLevelsUseCase(
+            repository,
+            records,
+            FakeServiceCategoryRepository(listOf(oil)),
+            rules,
+            clock
+        ),
         searchCars = SearchCarsUseCase(repository),
         onOpenCar = onOpenCar,
         onAddCar = onAddCar

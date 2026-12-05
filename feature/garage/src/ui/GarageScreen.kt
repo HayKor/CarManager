@@ -22,7 +22,9 @@ import ru.haykor.carmanager.core.designsystem.CmSegmentedGap
 import ru.haykor.carmanager.core.designsystem.LocalSpacing
 import ru.haykor.carmanager.core.designsystem.cmAnimateItem
 import ru.haykor.carmanager.core.designsystem.cmSegmentShape
+import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.model.Car
+import ru.haykor.carmanager.core.domain.model.ReminderLevel
 import ru.haykor.carmanager.core.ui.CarCard
 import ru.haykor.carmanager.core.ui.ScreenTransition
 import ru.haykor.carmanager.core.ui.SearchBar
@@ -138,6 +140,7 @@ private fun GarageBody(
 
             is GarageBodyState.Cars -> GarageCarsList(
                 items = target.items,
+                reminderLevels = state.reminderLevels,
                 padding = padding,
                 onIntent = onIntent
             )
@@ -146,7 +149,12 @@ private fun GarageBody(
 }
 
 @Composable
-private fun GarageCarsList(items: List<Car>, padding: PaddingValues, onIntent: (GarageIntent) -> Unit) {
+private fun GarageCarsList(
+    items: List<Car>,
+    reminderLevels: Map<CarId, ReminderLevel>,
+    padding: PaddingValues,
+    onIntent: (GarageIntent) -> Unit
+) {
     val spacing = LocalSpacing.current
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -156,6 +164,7 @@ private fun GarageCarsList(items: List<Car>, padding: PaddingValues, onIntent: (
         itemsIndexed(items, key = { _, car -> car.id.value }) { index, car ->
             CarCard(
                 car = car,
+                reminderLevel = reminderLevels[car.id],
                 shape = cmSegmentShape(index, items.size),
                 onClick = { onIntent(GarageIntent.CarClicked(car.id)) },
                 modifier = Modifier

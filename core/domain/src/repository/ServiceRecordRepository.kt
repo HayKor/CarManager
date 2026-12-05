@@ -5,6 +5,7 @@ import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.error.DataError
 import ru.haykor.carmanager.core.domain.model.MileageBounds
+import ru.haykor.carmanager.core.domain.model.ServiceRecord
 import ru.haykor.carmanager.core.domain.model.ServiceRecordDetails
 import ru.haykor.carmanager.core.domain.model.ServiceRecordDraft
 import ru.haykor.carmanager.core.result.DataResult
@@ -35,6 +36,7 @@ interface ServiceRecordRepository {
         excludeId: ServiceRecordId?
     ): DataResult<MileageBounds, DataError>
 
+    fun observeAll(): Flow<List<ServiceRecord>>
     fun observeByCar(carId: CarId): Flow<List<ServiceRecordDetails>>
     fun observeById(id: ServiceRecordId): Flow<ServiceRecordDetails?>
 }

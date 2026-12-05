@@ -55,7 +55,11 @@ internal class FakeServiceRecordRepository(initial: List<ServiceRecord>, val cat
         return DataResult.Success(Unit)
     }
 
-    override suspend fun delete(id: ServiceRecordId): EmptyResult<DataError> = DataResult.Success(Unit)
+    override suspend fun delete(id: ServiceRecordId): EmptyResult<DataError> {
+        writeError?.let { return DataResult.Failure(it) }
+        records.update { it - id }
+        return DataResult.Success(Unit)
+    }
 
     override suspend fun createWithMileage(
         draft: ServiceRecordDraft,
@@ -104,6 +108,8 @@ internal class FakeServiceRecordRepository(initial: List<ServiceRecord>, val cat
             )
         )
     }
+
+    override fun observeAll(): Flow<List<ServiceRecord>> = records.map { it.values.toList() }
 
     override fun observeByCar(carId: CarId): Flow<List<ServiceRecordDetails>> = records.map { records ->
         records.values.filter { record -> record.carId == carId }

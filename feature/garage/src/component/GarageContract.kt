@@ -3,10 +3,15 @@ package ru.haykor.carmanager.feature.garage.component
 import androidx.compose.runtime.Stable
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.model.Car
+import ru.haykor.carmanager.core.domain.model.ReminderLevel
 import ru.haykor.carmanager.feature.garage.component.GarageState.Content
 
 @Stable
-data class GarageState(val query: String = "", val content: Content = Content.Loading) {
+data class GarageState(
+    val query: String = "",
+    val content: Content = Content.Loading,
+    val reminderLevels: Map<CarId, ReminderLevel> = emptyMap()
+) {
     sealed interface Content {
         data object Loading : Content
         data object EmptyGarage : Content
@@ -25,6 +30,7 @@ sealed interface GarageIntent {
 sealed interface GarageMutation {
     data object LoadingStarted : GarageMutation
     data class CarsLoaded(val items: List<Car>) : GarageMutation
+    data class ReminderLevelsChanged(val levels: Map<CarId, ReminderLevel>) : GarageMutation
     data class QueryChanged(val query: String) : GarageMutation
 }
 
@@ -37,6 +43,10 @@ object GarageReducer {
                 else -> Content.EmptySearch(state.query.trim())
             }
             state.copy(content = content)
+        }
+
+        is GarageMutation.ReminderLevelsChanged -> {
+            state.copy(reminderLevels = mutation.levels)
         }
 
         GarageMutation.LoadingStarted -> {

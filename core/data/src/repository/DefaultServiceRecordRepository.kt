@@ -15,6 +15,7 @@ import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.error.DataError
 import ru.haykor.carmanager.core.domain.model.MileageBounds
+import ru.haykor.carmanager.core.domain.model.ServiceRecord
 import ru.haykor.carmanager.core.domain.model.ServiceRecordDetails
 import ru.haykor.carmanager.core.domain.model.ServiceRecordDraft
 import ru.haykor.carmanager.core.domain.repository.ServiceRecordRepository
@@ -78,6 +79,9 @@ class DefaultServiceRecordRepository(private val recordDao: ServiceRecordDao, pr
     ): DataResult<MileageBounds, DataError> = safeCall {
         recordDao.mileageBounds(carId, date, excludeId).toDomain()
     }
+
+    override fun observeAll(): Flow<List<ServiceRecord>> =
+        recordDao.observeAll().map { records -> records.map { it.toDomain() } }
 
     override fun observeByCar(carId: CarId): Flow<List<ServiceRecordDetails>> =
         recordDao.observeByCar(carId).map { records ->

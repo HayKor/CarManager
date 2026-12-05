@@ -13,6 +13,12 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.Test
 import ru.haykor.carmanager.core.domain.fixtures.FakeCarRepository
+import ru.haykor.carmanager.core.domain.fixtures.FakeReminderRuleRepository
+import ru.haykor.carmanager.core.domain.fixtures.FakeServiceCategoryRepository
+import ru.haykor.carmanager.core.domain.fixtures.FakeServiceRecordRepository
+import ru.haykor.carmanager.core.domain.fixtures.aCategory
+import ru.haykor.carmanager.core.domain.fixtures.clock
+import ru.haykor.carmanager.core.domain.usecase.ObserveGarageReminderLevelsUseCase
 import ru.haykor.carmanager.core.domain.usecase.SearchCarsUseCase
 import ru.haykor.carmanager.feature.garage.component.DefaultGarageComponent
 import ru.haykor.carmanager.feature.garage.component.GarageIntent
@@ -37,7 +43,19 @@ class DefaultMainComponentTest {
                 componentContext = DefaultComponentContext(lifecycle),
                 garage = { ctx ->
                     garageCreations++
-                    DefaultGarageComponent(ctx, repository, SearchCarsUseCase(repository), {}, {})
+                    DefaultGarageComponent(
+                        componentContext = ctx,
+                        observeReminderLevels = ObserveGarageReminderLevelsUseCase(
+                            repository,
+                            FakeServiceRecordRepository(emptyList(), aCategory()),
+                            FakeServiceCategoryRepository(emptyList()),
+                            FakeReminderRuleRepository(),
+                            clock
+                        ),
+                        searchCars = SearchCarsUseCase(repository),
+                        onOpenCar = {},
+                        onAddCar = {}
+                    )
                 },
                 search = {
                     object : SearchComponent {
