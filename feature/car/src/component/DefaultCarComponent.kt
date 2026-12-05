@@ -7,14 +7,20 @@ import com.arkivanov.decompose.value.update
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.ServiceRecordId
+import ru.haykor.carmanager.core.domain.model.ReminderLevel
+import ru.haykor.carmanager.core.domain.repository.CarReminderSnoozer
 import ru.haykor.carmanager.core.domain.repository.CarRepository
+import ru.haykor.carmanager.core.domain.repository.ReminderRepository
 import ru.haykor.carmanager.core.domain.repository.ReminderScheduler
 import ru.haykor.carmanager.core.domain.repository.ServiceRecordRepository
 import ru.haykor.carmanager.core.domain.usecase.DeleteCarUseCase
@@ -22,6 +28,7 @@ import ru.haykor.carmanager.core.domain.usecase.ObserveCarRemindersUseCase
 import ru.haykor.carmanager.core.domain.usecase.UpdateCarMileageUseCase
 import ru.haykor.carmanager.core.presentation.component.createComponentScope
 import ru.haykor.carmanager.core.result.DataResult
+import kotlin.time.Clock
 
 private const val MAX_MILEAGE = 9_999_999L
 
@@ -34,6 +41,9 @@ class DefaultCarComponent(
     private val observeCarReminders: ObserveCarRemindersUseCase,
     private val updateMileage: UpdateCarMileageUseCase,
     private val scheduler: ReminderScheduler,
+    private val reminderRepository: ReminderRepository,
+    private val reminderSnoozer: CarReminderSnoozer,
+    private val clock: Clock,
     private val onBack: () -> Unit,
     private val onOpenEdit: () -> Unit,
     private val onOpenRecord: (ServiceRecordId) -> Unit,
@@ -60,6 +70,8 @@ class DefaultCarComponent(
         is CarIntent.RecordClicked -> onOpenRecord(intent.recordId)
 
         CarIntent.ReminderRulesClicked -> onOpenReminderRules()
+
+        CarIntent.SnoozeClicked -> snooze()
 
         CarIntent.UpdateMileageClicked -> {
             reduce(CarMutation.ShowMileageDialog)
@@ -92,6 +104,7 @@ class DefaultCarComponent(
 
     init {
         loadCarWithRecords()
+        observeSnooze()
     }
 
     private fun loadCarWithRecords() {
@@ -104,6 +117,40 @@ class DefaultCarComponent(
                 observeCarReminders(id).map(CarMutation::RemindersLoaded)
             ).collect { mutation ->
                 reduce(mutation)
+            }
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeSnooze() {
+        scope.launch {
+            reminderRepository.observeSnoozedUntil(id)
+                .transformLatest { until ->
+                    if (until != null) {
+                        val remaining = until - clock.now().toEpochMilliseconds()
+                        if (remaining > 0) {
+                            emit(until)
+                            delay(remaining)
+                        }
+                    }
+                    emit(null)
+                }
+                .collect { reduce(CarMutation.SnoozedUntilChanged(it)) }
+        }
+    }
+
+    private fun snooze() {
+        val current = state.value
+        if (current.isSnoozing || current.snoozedUntil != null) return
+        val reminders = current.remindersSection as? RemindersSection.Loaded ?: return
+        if (reminders.items.none { it.level == ReminderLevel.SOON || it.level == ReminderLevel.OVERDUE }) return
+
+        reduce(CarMutation.SetIsSnoozing(true))
+        scope.launch {
+            val result = reminderSnoozer.snooze(id)
+            reduce(CarMutation.SetIsSnoozing(false))
+            if (result is DataResult.Failure) {
+                _events.send(CarEvent.SnoozeFailed(result.error))
             }
         }
     }
@@ -166,7 +213,10 @@ class DefaultCarComponentFactory(
     private val deleteCar: DeleteCarUseCase,
     private val observeCarReminders: ObserveCarRemindersUseCase,
     private val updateMileage: UpdateCarMileageUseCase,
-    private val scheduler: ReminderScheduler
+    private val scheduler: ReminderScheduler,
+    private val reminderRepository: ReminderRepository,
+    private val reminderSnoozer: CarReminderSnoozer,
+    private val clock: Clock
 ) : CarComponent.Factory {
 
     override fun create(
@@ -186,6 +236,9 @@ class DefaultCarComponentFactory(
         observeCarReminders,
         updateMileage,
         scheduler,
+        reminderRepository,
+        reminderSnoozer,
+        clock,
         onBack,
         onOpenEdit,
         onOpenRecord,

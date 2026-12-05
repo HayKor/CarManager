@@ -14,7 +14,9 @@ data class CarState(
     val remindersSection: RemindersSection = RemindersSection.Loading,
     val mileageDialog: MileageDialog = MileageDialog.Hidden,
     val isShowDialog: Boolean = false,
-    val isDeleting: Boolean = false
+    val isDeleting: Boolean = false,
+    val snoozedUntil: Long? = null,
+    val isSnoozing: Boolean = false
 )
 
 sealed interface CarSection {
@@ -46,6 +48,7 @@ sealed interface CarIntent {
     data object BackClicked : CarIntent
 
     data object ReminderRulesClicked : CarIntent
+    data object SnoozeClicked : CarIntent
     data object UpdateMileageClicked : CarIntent
     data class MileageChanged(val value: String) : CarIntent
     data object MileageSaveClicked : CarIntent
@@ -58,6 +61,7 @@ sealed interface CarIntent {
 
 sealed interface CarEvent {
     data class DeleteFailed(val error: DataError) : CarEvent
+    data class SnoozeFailed(val error: DataError) : CarEvent
 }
 
 sealed interface CarMutation {
@@ -65,6 +69,8 @@ sealed interface CarMutation {
     data class CarLoaded(val car: Car) : CarMutation
     data class RecordsLoaded(val records: List<ServiceRecordDetails>) : CarMutation
     data class RemindersLoaded(val items: List<ReminderStatus>) : CarMutation
+    data class SnoozedUntilChanged(val until: Long?) : CarMutation
+    data class SetIsSnoozing(val value: Boolean) : CarMutation
 
     data object ShowMileageDialog : CarMutation
     data class MileageChanged(val value: String) : CarMutation
@@ -83,6 +89,10 @@ object CarReducer {
         is CarMutation.RecordsLoaded -> state.copy(recordsSection = RecordsSection.Loaded(mutation.records))
 
         is CarMutation.RemindersLoaded -> state.copy(remindersSection = RemindersSection.Loaded(mutation.items))
+
+        is CarMutation.SnoozedUntilChanged -> state.copy(snoozedUntil = mutation.until)
+
+        is CarMutation.SetIsSnoozing -> state.copy(isSnoozing = mutation.value)
 
         CarMutation.CarNotFound -> {
             if (state.isDeleting) state else state.copy(carSection = CarSection.NotFound)

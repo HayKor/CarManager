@@ -1,5 +1,6 @@
 package ru.haykor.carmanager.core.domain.repository
 
+import kotlinx.coroutines.flow.Flow
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.error.DataError
 import ru.haykor.carmanager.core.domain.model.ReminderPlan
@@ -14,4 +15,6 @@ interface ReminderRepository {
     suspend fun apply(plan: ReminderPlan): EmptyResult<DataError>
 
     suspend fun snooze(carId: CarId, until: Long): EmptyResult<DataError>
+
+    fun observeSnoozedUntil(carId: CarId): Flow<Long?>
 }

@@ -9,13 +9,16 @@ import androidx.work.workDataOf
 import ru.haykor.carmanager.MainActivity
 import ru.haykor.carmanager.appGraph
 import ru.haykor.carmanager.core.domain.CarId
+import ru.haykor.carmanager.core.result.DataResult
 
 class SnoozeWorker(appContext: Context, workerParams: WorkerParameters) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
         val carId = inputData.getString(MainActivity.EXTRA_CAR_ID) ?: return Result.failure()
-        applicationContext.appGraph.reminderSnoozer.snooze(CarId(carId))
-        return Result.success()
+        return when (applicationContext.appGraph.reminderSnoozer.snooze(CarId(carId))) {
+            is DataResult.Success -> Result.success()
+            is DataResult.Failure -> Result.failure()
+        }
     }
 
     companion object {

@@ -5,6 +5,7 @@ import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
 import androidx.room3.Transaction
+import kotlinx.coroutines.flow.Flow
 import ru.haykor.carmanager.core.data.local.entity.reminder.ReminderLogEntity
 import ru.haykor.carmanager.core.data.local.entity.reminder.ReminderSnoozeEntity
 import ru.haykor.carmanager.core.domain.CarId
@@ -30,6 +31,9 @@ abstract class ReminderLogDao {
 
     @Query("SELECT * FROM reminder_snoozes")
     abstract suspend fun getAllSnoozes(): List<ReminderSnoozeEntity>
+
+    @Query("SELECT until FROM reminder_snoozes WHERE carId = :carId")
+    abstract fun observeSnoozedUntil(carId: CarId): Flow<Long?>
 
     @Transaction
     open suspend fun apply(

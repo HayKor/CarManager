@@ -3,7 +3,11 @@ package ru.haykor.carmanager.core.data.repository
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -133,6 +137,40 @@ class DefaultReminderRepositoryTest {
 
         assertSuccess(repository.snooze(carId, until = 2_000))
         assertEquals(listOf(ReminderSnooze(carId, until = 2_000)), requireSuccess(repository.loadSnapshot()).snoozes)
+    }
+
+    @Test
+    fun observeSnoozedUntilReadsAndClearsOnlyTheSelectedCar() = runBlocking {
+        withTimeout(5_000) {
+            val otherCarId = CarId.random()
+            database.carDao().insert(car().copy(id = otherCarId))
+            val deadlines = Channel<Long?>(Channel.UNLIMITED)
+            val observer = launch {
+                repository.observeSnoozedUntil(carId).collect { deadlines.send(it) }
+            }
+            try {
+                assertEquals(null, deadlines.receive())
+                assertSuccess(repository.snooze(otherCarId, until = 900))
+                assertSuccess(repository.snooze(carId, until = 1_000))
+                assertEquals(1_000L, deadlines.receive())
+
+                assertSuccess(
+                    repository.apply(
+                        ReminderPlan(
+                            notifications = emptyList(),
+                            cancelCarIds = emptyList(),
+                            logUpserts = emptyList(),
+                            logDeletes = emptyList(),
+                            snoozeClears = listOf(carId)
+                        )
+                    )
+                )
+                assertEquals(null, deadlines.receive())
+                assertEquals(900L, repository.observeSnoozedUntil(otherCarId).first())
+            } finally {
+                observer.cancel()
+            }
+        }
     }
 
     @Test

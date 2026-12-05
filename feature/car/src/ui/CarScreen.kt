@@ -61,11 +61,11 @@ fun CarScreen(component: CarComponent, modifier: Modifier = Modifier) {
 
     val context = LocalContext.current
     ObserveAsEvents(component.events) { event ->
-        when (event) {
-            is CarEvent.DeleteFailed -> {
-                Toast.makeText(context, getString(event.error.toUiText()), Toast.LENGTH_LONG).show()
-            }
+        val error = when (event) {
+            is CarEvent.DeleteFailed -> event.error
+            is CarEvent.SnoozeFailed -> event.error
         }
+        Toast.makeText(context, getString(error.toUiText()), Toast.LENGTH_LONG).show()
     }
     CarContent(
         carId = component.id,

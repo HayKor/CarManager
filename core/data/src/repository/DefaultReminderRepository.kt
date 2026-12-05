@@ -3,6 +3,8 @@ package ru.haykor.carmanager.core.data.repository
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import ru.haykor.carmanager.core.data.local.dao.CarDao
 import ru.haykor.carmanager.core.data.local.dao.ReminderLogDao
 import ru.haykor.carmanager.core.data.local.dao.ReminderRuleDao
@@ -53,4 +55,7 @@ class DefaultReminderRepository(
     override suspend fun snooze(carId: CarId, until: Long): EmptyResult<DataError> = safeCall {
         logDao.upsertSnooze(ReminderSnoozeEntity(carId = carId, until = until))
     }
+
+    override fun observeSnoozedUntil(carId: CarId): Flow<Long?> =
+        logDao.observeSnoozedUntil(carId).distinctUntilChanged()
 }
