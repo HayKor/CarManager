@@ -37,6 +37,8 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -102,10 +104,12 @@ fun RemindersSettingsScreen(component: RemindersSettingsComponent, modifier: Mod
     val state by component.state.subscribeAsState()
     val context = LocalContext.current
     val notificationsEnabled = rememberNotificationsEnabledState()
+    var permissionRequestInFlight by rememberSaveable { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) {
+        permissionRequestInFlight = false
         notificationsEnabled.value = areNotificationsEnabled(context)
         component.accept(RemindersSettingsIntent.NotificationPermissionResult)
     }
@@ -113,7 +117,10 @@ fun RemindersSettingsScreen(component: RemindersSettingsComponent, modifier: Mod
     ObserveAsEvents(component.events) { event ->
         when (event) {
             RemindersSettingsEvent.RuleEnabled -> {
-                if (shouldRequestNotificationPermission(context, notificationsEnabled.value)) {
+                if (!permissionRequestInFlight &&
+                    shouldRequestNotificationPermission(context, notificationsEnabled.value)
+                ) {
+                    permissionRequestInFlight = true
                     permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
             }

@@ -2,12 +2,15 @@ package ru.haykor.carmanager.feature.reminders.component
 
 import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
+import com.arkivanov.essenty.lifecycle.create
+import com.arkivanov.essenty.lifecycle.destroy
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -29,6 +32,7 @@ import ru.haykor.carmanager.core.domain.model.ReminderRule
 import ru.haykor.carmanager.core.domain.repository.ReminderRuleRepository
 import ru.haykor.carmanager.core.domain.repository.ReminderScheduler
 import ru.haykor.carmanager.core.domain.usecase.SaveReminderRuleUseCase
+import ru.haykor.carmanager.core.result.EmptyResult
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -289,6 +293,89 @@ class DefaultRemindersSettingsComponentTest {
     }
 
     @Test
+    fun `leaving and reopening preserves accepted writes without requesting permission twice`() = runTest(dispatcher) {
+        val oil = ReminderRule(categories[0].id, null, 10_000L, 6, enabled = false)
+        val repair = ReminderRule(categories[1].id, null, 5_000L, 3, enabled = false)
+        ruleRepository.emit(listOf(oil, repair))
+        val allowWrite = CompletableDeferred<Unit>()
+        val operations = mutableListOf<String>()
+        val repository = object : ReminderRuleRepository by ruleRepository {
+            override suspend fun setCategoryRule(
+                categoryId: ServiceCategoryId,
+                intervalKm: Long?,
+                intervalMonths: Int?,
+                enabled: Boolean
+            ): EmptyResult<DataError> {
+                operations.add("write:${categories.first { it.id == categoryId }.name}")
+                allowWrite.await()
+                return ruleRepository.setCategoryRule(categoryId, intervalKm, intervalMonths, enabled)
+            }
+        }
+        val recordingScheduler = object : ReminderScheduler {
+            override suspend fun sync() {
+                operations.add("sync")
+            }
+
+            override fun requestImmediateCheck() {
+                operations.add("check")
+            }
+        }
+        val factory = DefaultRemindersSettingsComponentFactory(
+            SaveReminderRuleUseCase(repository),
+            repository,
+            categoryRepository,
+            recordingScheduler
+        )
+        val lifecycle = LifecycleRegistry().apply { create() }
+        val component = factory.create(DefaultComponentContext(lifecycle), onBack = lifecycle::destroy)
+        val departedEvents = mutableListOf<RemindersSettingsEvent>()
+        backgroundScope.launch(dispatcher) { component.events.collect { departedEvents.add(it) } }
+        runCurrent()
+
+        component.accept(RemindersSettingsIntent.Toggled(oil.categoryId, enabled = true))
+        component.accept(RemindersSettingsIntent.Toggled(repair.categoryId, enabled = true))
+        runCurrent()
+        val stateBeforeBack = component.state.value
+        component.accept(RemindersSettingsIntent.BackClicked)
+
+        val reopenedLifecycle = LifecycleRegistry().apply { create() }
+        val reopened = factory.create(DefaultComponentContext(reopenedLifecycle), onBack = reopenedLifecycle::destroy)
+        val reopenedEvents = mutableListOf<RemindersSettingsEvent>()
+        backgroundScope.launch(dispatcher) { reopened.events.collect { reopenedEvents.add(it) } }
+        runCurrent()
+
+        try {
+            reopened.accept(RemindersSettingsIntent.Toggled(oil.categoryId, enabled = true))
+            runCurrent()
+            assertEquals(listOf("write:Oil Change"), operations)
+        } finally {
+            allowWrite.complete(Unit)
+            runCurrent()
+            reopenedLifecycle.destroy()
+        }
+
+        assertEquals(
+            listOf(
+                "write:Oil Change", "sync", "check",
+                "write:Repair", "sync", "check",
+                "write:Oil Change", "sync", "check"
+            ),
+            operations
+        )
+        assertEquals(
+            listOf(oil.categoryId, repair.categoryId, oil.categoryId),
+            ruleRepository.categoryCalls.map { it.categoryId }
+        )
+        assertEquals(
+            setOf(oil.copy(enabled = true), repair.copy(enabled = true)),
+            ruleRepository.observeRules().first().toSet()
+        )
+        assertEquals(stateBeforeBack, component.state.value)
+        assertTrue(departedEvents.isEmpty())
+        assertTrue(reopenedEvents.isEmpty())
+    }
+
+    @Test
     fun `non numeric interval surfaces InvalidInterval and does not save`() = runTest(dispatcher) {
         val component = createComponent()
         runCurrent()
@@ -355,12 +442,10 @@ class DefaultRemindersSettingsComponentTest {
     private fun createComponent(
         repository: ReminderRuleRepository = ruleRepository,
         reminderScheduler: ReminderScheduler = scheduler
-    ) = DefaultRemindersSettingsComponent(
-        componentContext = DefaultComponentContext(LifecycleRegistry()),
+    ) = DefaultRemindersSettingsComponentFactory(
         saveRule = SaveReminderRuleUseCase(repository),
         ruleRepository = repository,
         categoryRepository = categoryRepository,
-        scheduler = reminderScheduler,
-        onBack = {}
-    )
+        scheduler = reminderScheduler
+    ).create(DefaultComponentContext(LifecycleRegistry()), onBack = {})
 }

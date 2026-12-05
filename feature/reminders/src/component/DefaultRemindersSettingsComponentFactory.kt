@@ -4,20 +4,25 @@ import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.update
+import com.arkivanov.essenty.lifecycle.Lifecycle
+import com.arkivanov.essenty.lifecycle.doOnDestroy
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
-import kotlinx.coroutines.NonCancellable
+import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.error.ReminderRuleError
 import ru.haykor.carmanager.core.domain.model.ReminderRule
@@ -28,13 +33,11 @@ import ru.haykor.carmanager.core.domain.usecase.ReminderRuleTarget
 import ru.haykor.carmanager.core.domain.usecase.SaveReminderRuleUseCase
 import ru.haykor.carmanager.core.presentation.component.createComponentScope
 import ru.haykor.carmanager.core.result.DataResult
+import ru.haykor.carmanager.core.result.EmptyResult
 
-// A reopened screen must not overtake scheduling for a save from the previous screen.
-private val categoryWrites = Mutex()
-
-class DefaultRemindersSettingsComponent(
+private class DefaultRemindersSettingsComponent(
     componentContext: ComponentContext,
-    private val saveRule: SaveReminderRuleUseCase,
+    private val categoryWrites: CategoryRuleWrites,
     private val ruleRepository: ReminderRuleRepository,
     private val categoryRepository: ServiceCategoryRepository,
     private val scheduler: ReminderScheduler,
@@ -51,10 +54,13 @@ class DefaultRemindersSettingsComponent(
     override val events: Flow<RemindersSettingsEvent> = _events.receiveAsFlow()
 
     init {
+        lifecycle.doOnDestroy { _events.cancel() }
         observeRows()
     }
 
     override fun accept(intent: RemindersSettingsIntent) {
+        if (lifecycle.state == Lifecycle.State.DESTROYED) return
+
         when (intent) {
             RemindersSettingsIntent.BackClicked -> onBack()
 
@@ -109,8 +115,7 @@ class DefaultRemindersSettingsComponent(
             is ReminderTogglePlan.Edit -> openEditor(row, enabledOnSave = true)
 
             is ReminderTogglePlan.Save -> persist(
-                ReminderRule(plan.categoryId, null, plan.intervalKm, plan.intervalMonths, plan.enabled),
-                wasEnabled
+                ReminderRule(plan.categoryId, null, plan.intervalKm, plan.intervalMonths, plan.enabled)
             )
         }
     }
@@ -132,46 +137,31 @@ class DefaultRemindersSettingsComponent(
 
     private fun saveEditor() {
         val editor = state.value.editor ?: return
-        val row = rowFor(editor.categoryId) ?: return
+        if (rowFor(editor.categoryId) == null) return
         val inputs = editor.toIntervalInputs()
         inputs.parseError?.let { error ->
             reduce(RemindersSettingsMutation.SaveFailed(editor.categoryId, error))
             return
         }
 
-        persist(
-            ReminderRule(editor.categoryId, null, inputs.km, inputs.months, editor.enabledOnSave),
-            wasEnabled = row.rule?.enabled == true
-        )
+        persist(ReminderRule(editor.categoryId, null, inputs.km, inputs.months, editor.enabledOnSave))
     }
 
-    private fun persist(rule: ReminderRule, wasEnabled: Boolean) {
+    private fun persist(rule: ReminderRule) {
         reduce(RemindersSettingsMutation.SaveStarted(rule))
-        scope.launch {
-            categoryWrites.withLock {
-                when (
-                    val result = saveRule(
-                        target = ReminderRuleTarget.Category(rule.categoryId),
-                        intervalKm = rule.intervalKm,
-                        intervalMonths = rule.intervalMonths,
-                        enabled = rule.enabled
-                    )
-                ) {
-                    is DataResult.Success -> {
-                        reduce(RemindersSettingsMutation.SaveSucceeded(rule.categoryId))
-                        if (!wasEnabled && rule.enabled) _events.trySend(RemindersSettingsEvent.RuleEnabled)
-                        // The DB result completes the editor. Finish scheduling even if the user goes back.
-                        withContext(NonCancellable) {
-                            scheduleBestEffort { scheduler.sync() }
-                            scheduleBestEffort { scheduler.requestImmediateCheck() }
-                        }
-                    }
+        categoryWrites.submit(rule) { result, enabled ->
+            if (lifecycle.state == Lifecycle.State.DESTROYED) return@submit
 
-                    is DataResult.Failure -> {
-                        reduce(RemindersSettingsMutation.SaveFailed(rule.categoryId, result.error))
-                        if (result.error is ReminderRuleError.Data) {
-                            _events.send(RemindersSettingsEvent.SaveFailed(result.error))
-                        }
+            when (result) {
+                is DataResult.Success -> {
+                    reduce(RemindersSettingsMutation.SaveSucceeded(rule.categoryId))
+                    if (enabled) _events.trySend(RemindersSettingsEvent.RuleEnabled)
+                }
+
+                is DataResult.Failure -> {
+                    reduce(RemindersSettingsMutation.SaveFailed(rule.categoryId, result.error))
+                    if (result.error is ReminderRuleError.Data) {
+                        _events.trySend(RemindersSettingsEvent.SaveFailed(result.error))
                     }
                 }
             }
@@ -183,19 +173,54 @@ class DefaultRemindersSettingsComponent(
     }
 }
 
+// Accepted writes outlive the route, but each write and its scheduling run before the next write.
+private class CategoryRuleWrites(
+    private val saveRule: SaveReminderRuleUseCase,
+    private val ruleRepository: ReminderRuleRepository,
+    private val scheduler: ReminderScheduler
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val mutex = Mutex()
+
+    fun submit(rule: ReminderRule, onWritten: (EmptyResult<ReminderRuleError>, Boolean) -> Unit) {
+        scope.launch {
+            mutex.withLock {
+                // A previous screen may have saved while this save was queued. Use the committed value.
+                val enabling = rule.enabled && ruleRepository.observeRules().first().none {
+                    it.carId == null && it.categoryId == rule.categoryId && it.enabled
+                }
+                val result = saveRule(
+                    target = ReminderRuleTarget.Category(rule.categoryId),
+                    intervalKm = rule.intervalKm,
+                    intervalMonths = rule.intervalMonths,
+                    enabled = rule.enabled
+                )
+                onWritten(result, enabling)
+                if (result is DataResult.Success) {
+                    scheduleBestEffort { scheduler.sync() }
+                    scheduleBestEffort { scheduler.requestImmediateCheck() }
+                }
+            }
+        }
+    }
+}
+
 @ContributesBinding(AppScope::class)
 @Inject
+@SingleIn(AppScope::class)
 class DefaultRemindersSettingsComponentFactory(
-    private val saveRule: SaveReminderRuleUseCase,
+    saveRule: SaveReminderRuleUseCase,
     private val ruleRepository: ReminderRuleRepository,
     private val categoryRepository: ServiceCategoryRepository,
     private val scheduler: ReminderScheduler
 ) : RemindersSettingsComponent.Factory {
 
+    private val categoryWrites = CategoryRuleWrites(saveRule, ruleRepository, scheduler)
+
     override fun create(ctx: ComponentContext, onBack: () -> Unit): RemindersSettingsComponent =
         DefaultRemindersSettingsComponent(
             componentContext = ctx,
-            saveRule = saveRule,
+            categoryWrites = categoryWrites,
             ruleRepository = ruleRepository,
             categoryRepository = categoryRepository,
             scheduler = scheduler,
