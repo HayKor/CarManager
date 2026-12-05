@@ -6,7 +6,9 @@ import ru.haykor.carmanager.core.domain.ServiceCategoryId
 enum class RecordField {
     AT_MILEAGE,
     NOTE,
-    PRICE
+    PRICE,
+    NEXT_DUE_KM,
+    NEXT_DUE_DATE
 }
 
 data class ServiceRecordFormInput(
@@ -16,5 +18,7 @@ data class ServiceRecordFormInput(
     val categoryId: ServiceCategoryId,
     val note: String = "",
     val photoUri: String? = null,
-    val date: Long
+    val date: Long,
+    val nextDueKm: String = "",
+    val nextDueDate: Long? = null
 )

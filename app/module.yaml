@@ -13,10 +13,13 @@ dependencies:
   - //feature/car: exported
   - //feature/carEditor: exported
   - //feature/garage: exported
+  - //feature/reminders: exported
   - //feature/serviceEditor: exported
   - //feature/search: exported
   # libs
   - $libs.androidx.activity.compose
+  - $libs.androidx.core.ktx
+  - $libs.androidx.work.runtime
   - $libs.androidx.compose.material3
   - $libs.decompose: exported
   - $libs.decompose.extensions.compose

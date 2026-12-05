@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,6 +19,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -29,6 +32,7 @@ import org.jetbrains.compose.resources.stringResource
 import ru.haykor.carmanager.*
 import ru.haykor.carmanager.core.designsystem.CmSectionHeader
 import ru.haykor.carmanager.core.designsystem.CmSegmentedGap
+import ru.haykor.carmanager.core.designsystem.FormTextField
 import ru.haykor.carmanager.core.designsystem.LicensePlate
 import ru.haykor.carmanager.core.designsystem.LocalSpacing
 import ru.haykor.carmanager.core.designsystem.cmSegmentShape
@@ -37,13 +41,18 @@ import ru.haykor.carmanager.core.domain.PlateCountry
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.model.Car
+import ru.haykor.carmanager.core.domain.model.ReminderLevel
+import ru.haykor.carmanager.core.domain.model.ReminderRule
+import ru.haykor.carmanager.core.domain.model.ReminderStatus
 import ru.haykor.carmanager.core.domain.model.ServiceCategory
 import ru.haykor.carmanager.core.domain.model.ServiceRecord
 import ru.haykor.carmanager.core.domain.model.ServiceRecordDetails
 import ru.haykor.carmanager.core.presentation.coroutines.ObserveAsEvents
 import ru.haykor.carmanager.core.ui.*
 import ru.haykor.carmanager.core.ui.theme.AppTheme
+import ru.haykor.carmanager.core.ui.theme.reminderLevelColors
 import ru.haykor.carmanager.feature.car.component.*
+import kotlin.math.absoluteValue
 
 // region composables
 @Composable
@@ -52,11 +61,11 @@ fun CarScreen(component: CarComponent, modifier: Modifier = Modifier) {
 
     val context = LocalContext.current
     ObserveAsEvents(component.events) { event ->
-        when (event) {
-            is CarEvent.DeleteFailed -> {
-                Toast.makeText(context, getString(event.error.toUiText()), Toast.LENGTH_LONG).show()
-            }
+        val error = when (event) {
+            is CarEvent.DeleteFailed -> event.error
+            is CarEvent.SnoozeFailed -> event.error
         }
+        Toast.makeText(context, getString(error.toUiText()), Toast.LENGTH_LONG).show()
     }
     CarContent(
         carId = component.id,
@@ -109,6 +118,21 @@ internal fun CarContent(carId: CarId, state: CarState, onIntent: (CarIntent) -> 
                             expanded = expanded,
                             onDismissRequest = { expanded = false }
                         ) {
+                            DropdownMenuItem(
+                                onClick = {
+                                    expanded = false
+                                    onIntent(CarIntent.ReminderRulesClicked)
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(Res.drawable.calendar_month),
+                                        contentDescription = null
+                                    )
+                                },
+                                text = {
+                                    Text(stringResource(Res.string.settings_section_reminders))
+                                }
+                            )
                             DropdownMenuItem(
                                 onClick = {
                                     expanded = false
@@ -165,8 +189,7 @@ internal fun CarContent(carId: CarId, state: CarState, onIntent: (CarIntent) -> 
 
             is CarSection.Loaded -> CarDetails(
                 car = carSection.car,
-                recordsSection = state.recordsSection,
-                isShowDialog = state.isShowDialog,
+                state = state,
                 onIntent = onIntent,
                 modifier = Modifier.padding(innerPadding)
             )
@@ -175,18 +198,18 @@ internal fun CarContent(carId: CarId, state: CarState, onIntent: (CarIntent) -> 
 }
 
 @Composable
-private fun CarDetails(
-    car: Car,
-    recordsSection: RecordsSection,
-    isShowDialog: Boolean,
-    onIntent: (CarIntent) -> Unit,
-    modifier: Modifier = Modifier
-) {
+private fun CarDetails(car: Car, state: CarState, onIntent: (CarIntent) -> Unit, modifier: Modifier = Modifier) {
     val spacing = LocalSpacing.current
     DeleteDialog(
-        isShow = isShowDialog,
+        isShow = state.isShowDialog,
         onDismiss = { onIntent(CarIntent.DeleteDismissed) },
         onConfirm = { onIntent(CarIntent.DeleteConfirmed) }
+    )
+    MileageEditDialog(
+        dialog = state.mileageDialog,
+        onValueChange = { onIntent(CarIntent.MileageChanged(it)) },
+        onSave = { onIntent(CarIntent.MileageSaveClicked) },
+        onDismiss = { onIntent(CarIntent.MileageDialogDismissed) }
     )
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -195,7 +218,8 @@ private fun CarDetails(
         item(key = "summary") {
             CarSummaryCard(
                 car,
-                shape = cmSegmentShape(0, if (car.note != null) 2 else 1)
+                shape = cmSegmentShape(0, if (car.note != null) 2 else 1),
+                onEditMileage = { onIntent(CarIntent.UpdateMileageClicked) }
             )
         }
 
@@ -208,12 +232,152 @@ private fun CarDetails(
             item(key = "details") { CarDetailsCard(car) }
         }
 
+        remindersDetails(state, onIntent)
+
         recordsDetails(
-            recordsSection = recordsSection,
+            recordsSection = state.recordsSection,
             onRecordClick = { onIntent(CarIntent.RecordClicked(it)) }
         )
     }
 }
+
+private fun LazyListScope.remindersDetails(state: CarState, onIntent: (CarIntent) -> Unit) {
+    val loaded = state.remindersSection as? RemindersSection.Loaded ?: return
+    if (loaded.items.isEmpty()) return
+
+    item(key = "reminders_header") {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            CmSectionHeader(
+                text = stringResource(Res.string.settings_section_reminders),
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = { onIntent(CarIntent.ReminderRulesClicked) }) {
+                Text(stringResource(Res.string.reminders_edit_rules))
+            }
+        }
+    }
+
+    itemsIndexed(loaded.items, key = { _, status -> status.category.id.value }) { index, status ->
+        ReminderRow(
+            status = status,
+            shape = cmSegmentShape(index, loaded.items.size),
+            modifier = Modifier.padding(bottom = CmSegmentedGap)
+        )
+    }
+
+    val snoozedUntil = state.snoozedUntil
+    if (snoozedUntil != null || loaded.items.any { it.level != ReminderLevel.OK }) {
+        item(key = "reminders_snooze") {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                if (snoozedUntil != null) {
+                    val spacing = LocalSpacing.current
+                    Text(
+                        text = stringResource(Res.string.reminders_snoozed_until, formatDate(snoozedUntil)),
+                        modifier = Modifier.padding(horizontal = spacing.md, vertical = spacing.sm),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                } else {
+                    TextButton(
+                        onClick = { onIntent(CarIntent.SnoozeClicked) },
+                        enabled = !state.isSnoozing
+                    ) {
+                        Text(stringResource(Res.string.reminders_snooze))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReminderRow(status: ReminderStatus, shape: Shape, modifier: Modifier = Modifier) {
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        val spacing = LocalSpacing.current
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.md, vertical = spacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(status.category.name, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = reminderSummary(status),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            ReminderStatusChip(status.level)
+        }
+    }
+}
+
+@Composable
+private fun ReminderStatusChip(level: ReminderLevel) {
+    val spacing = LocalSpacing.current
+    val colors = reminderLevelColors(level)
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = colors?.container ?: MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = colors?.content ?: MaterialTheme.colorScheme.onSecondaryContainer
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = spacing.xs, vertical = spacing.xxs),
+            horizontalArrangement = Arrangement.spacedBy(spacing.xxs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val icon = when (level) {
+                ReminderLevel.OK -> Res.drawable.check
+                ReminderLevel.SOON -> Res.drawable.schedule
+                ReminderLevel.OVERDUE -> Res.drawable.reminder_warning
+            }
+            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(16.dp))
+            Text(reminderLevelLabel(level), style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+@Composable
+private fun reminderSummary(status: ReminderStatus): String {
+    val parts = buildList {
+        status.remainingKm?.let { remaining ->
+            add(
+                stringResource(
+                    if (remaining < 0) Res.string.reminders_km_overdue else Res.string.reminders_km_left,
+                    formatNumber(remaining.absoluteValue)
+                )
+            )
+        }
+        status.remainingDays?.let { remaining ->
+            add(
+                stringResource(
+                    if (remaining < 0) Res.string.reminders_days_overdue else Res.string.reminders_days_left,
+                    formatNumber(remaining.absoluteValue)
+                )
+            )
+        }
+        if (status.isMileageEstimated) {
+            add(stringResource(Res.string.reminders_estimated_marker))
+        }
+    }
+    return parts.joinToString(" · ")
+}
+
+@Composable
+private fun reminderLevelLabel(level: ReminderLevel): String = stringResource(
+    when (level) {
+        ReminderLevel.OK -> Res.string.reminders_status_ok
+        ReminderLevel.SOON -> Res.string.reminders_status_soon
+        ReminderLevel.OVERDUE -> Res.string.reminders_status_overdue
+    }
+)
 
 fun LazyListScope.recordsDetails(recordsSection: RecordsSection, onRecordClick: (ServiceRecordId) -> Unit) {
     item(key = "history_header") { CmSectionHeader(stringResource(Res.string.car_section_service_history)) }
@@ -271,7 +435,57 @@ private fun DeleteDialog(isShow: Boolean, onDismiss: () -> Unit, onConfirm: () -
 }
 
 @Composable
-private fun CarSummaryCard(car: Car, shape: Shape) {
+private fun MileageEditDialog(
+    dialog: MileageDialog,
+    onValueChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    when (dialog) {
+        MileageDialog.Hidden -> Unit
+
+        is MileageDialog.Editing -> AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(Res.string.reminders_update_mileage_title)) },
+            text = {
+                FormTextField(
+                    value = dialog.value,
+                    onValueChange = { onValueChange(it.filter(Char::isDigit)) },
+                    onFocusLost = {},
+                    label = stringResource(Res.string.field_mileage),
+                    error = if (dialog.error) stringResource(Res.string.error_invalid_mileage) else null,
+                    keyboardOptions = MileageKeyboard,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = onSave) {
+                    Text(stringResource(Res.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(Res.string.cancel))
+                }
+            }
+        )
+
+        MileageDialog.Saving -> AlertDialog(
+            onDismissRequest = {},
+            title = { Text(stringResource(Res.string.reminders_update_mileage_title)) },
+            text = { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) },
+            confirmButton = {}
+        )
+    }
+}
+
+private val MileageKeyboard = KeyboardOptions(
+    keyboardType = KeyboardType.Number,
+    imeAction = ImeAction.Done
+)
+
+@Composable
+private fun CarSummaryCard(car: Car, shape: Shape, onEditMileage: () -> Unit, modifier: Modifier = Modifier) {
     val spacing = LocalSpacing.current
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -286,18 +500,26 @@ private fun CarSummaryCard(car: Car, shape: Shape) {
         ) {
             car.plate?.let { LicensePlate(it) }
 
-            Column {
-                Text(
-                    text = stringResource(Res.string.field_mileage),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                )
-                Text(
-                    text = stringResource(Res.string.mileage_km, formatNumber(car.mileage)),
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(Res.string.field_mileage),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                    )
+                    Text(
+                        text = stringResource(Res.string.mileage_km, formatNumber(car.mileage)),
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+                IconButton(onClick = onEditMileage) {
+                    Icon(
+                        painter = painterResource(Res.drawable.edit),
+                        contentDescription = stringResource(Res.string.reminders_update_mileage_title)
+                    )
+                }
             }
         }
     }
@@ -480,6 +702,25 @@ private val previewRecord = ServiceRecordDetails(
         name = "Oil Change"
     )
 )
+private val previewReminder = ReminderStatus(
+    category = previewRecord.category,
+    rule = ReminderRule(
+        categoryId = previewRecord.category.id,
+        carId = previewCar.id,
+        intervalKm = 10_000,
+        intervalMonths = null,
+        enabled = true
+    ),
+    anchor = previewRecord.record,
+    level = ReminderLevel.SOON,
+    dueKm = 130_000,
+    remainingKm = 2_000,
+    dueDate = null,
+    remainingDays = null,
+    currentMileage = 128_000,
+    isMileageEstimated = false
+)
+
 private val previewRecordOther = ServiceRecordDetails(
     record = ServiceRecord(
         id = ServiceRecordId.random(),
@@ -537,6 +778,33 @@ private fun CarContentMinimalPreview() = AppTheme {
 @Composable
 private fun CarNotFoundPreview() = AppTheme {
     CarContent(carId = previewCar.id, state = CarState(carSection = CarSection.NotFound), onIntent = {})
+}
+
+@Preview(name = "Reminders", showBackground = true)
+@Composable
+private fun CarContentRemindersPreview() = AppTheme {
+    CarContent(
+        carId = previewCar.id,
+        state = CarState(
+            carSection = CarSection.Loaded(previewCar),
+            recordsSection = RecordsSection.Loaded(listOf(previewRecord)),
+            remindersSection = RemindersSection.Loaded(listOf(previewReminder))
+        ),
+        onIntent = {}
+    )
+}
+
+@Preview(name = "Mileage dialog", showBackground = true)
+@Composable
+private fun CarContentMileageDialogPreview() = AppTheme {
+    CarContent(
+        carId = previewCar.id,
+        state = CarState(
+            carSection = CarSection.Loaded(previewCar),
+            mileageDialog = MileageDialog.Editing(previewCar.mileage.toString(), error = true)
+        ),
+        onIntent = {}
+    )
 }
 
 // endregion

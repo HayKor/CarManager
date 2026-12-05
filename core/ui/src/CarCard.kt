@@ -1,16 +1,19 @@
 package ru.haykor.carmanager.core.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -23,18 +26,29 @@ import ru.haykor.carmanager.core.designsystem.LocalSpacing
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.PlateCountry
 import ru.haykor.carmanager.core.domain.model.Car
+import ru.haykor.carmanager.core.domain.model.ReminderLevel
 import ru.haykor.carmanager.core.ui.theme.AppTheme
+import ru.haykor.carmanager.core.ui.theme.reminderLevelColors
 import ru.haykor.carmanager.directions_car
+import ru.haykor.carmanager.garage_reminder_overdue
+import ru.haykor.carmanager.garage_reminder_soon
 import ru.haykor.carmanager.mileage_km
+import ru.haykor.carmanager.reminder_warning
 
 @Composable
-fun CarCard(car: Car, onClick: () -> Unit, modifier: Modifier = Modifier, shape: Shape = RectangleShape) {
+fun CarCard(
+    car: Car,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    shape: Shape = RectangleShape,
+    reminderLevel: ReminderLevel? = null
+) {
     val spacing = LocalSpacing.current
     CmNavRow(
         onClick = onClick,
         modifier = modifier,
         shape = shape,
-        leadingContent = { CarAvatar() },
+        leadingContent = { CarAvatar(reminderLevel) },
         supportingContent = {
             Column {
                 Text(stringResource(Res.string.mileage_km, formatNumber(car.mileage)))
@@ -54,12 +68,11 @@ fun CarCard(car: Car, onClick: () -> Unit, modifier: Modifier = Modifier, shape:
 }
 
 @Composable
-private fun CarAvatar(modifier: Modifier = Modifier) {
+private fun CarAvatar(reminderLevel: ReminderLevel?) {
     Box(
-        modifier = modifier
+        modifier = Modifier
             .size(48.dp)
-            .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.secondaryContainer),
+            .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.large),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -67,6 +80,32 @@ private fun CarAvatar(modifier: Modifier = Modifier) {
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSecondaryContainer
         )
+        CarReminderBadge(reminderLevel, modifier = Modifier.align(Alignment.TopEnd))
+    }
+}
+
+@Composable
+private fun CarReminderBadge(level: ReminderLevel?, modifier: Modifier = Modifier) {
+    val colors = reminderLevelColors(level) ?: return
+    val isOverdue = level == ReminderLevel.OVERDUE
+    val description = stringResource(
+        if (isOverdue) Res.string.garage_reminder_overdue else Res.string.garage_reminder_soon
+    )
+    Box(
+        modifier = modifier
+            .size(16.dp)
+            .background(colors.container, CircleShape)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center
+    ) {
+        if (isOverdue) {
+            Icon(
+                painterResource(Res.drawable.reminder_warning),
+                contentDescription = null,
+                tint = colors.content,
+                modifier = Modifier.size(12.dp)
+            )
+        }
     }
 }
 

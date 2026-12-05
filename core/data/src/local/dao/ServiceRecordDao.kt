@@ -29,18 +29,21 @@ abstract class ServiceRecordDao {
     @Query("DELETE FROM service_records WHERE id = :id")
     abstract suspend fun delete(id: ServiceRecordId)
 
-    @Query("UPDATE cars SET mileage = :mileage WHERE id = :carId")
-    abstract suspend fun setCarMileage(carId: CarId, mileage: Long): Int
+    @Query("UPDATE cars SET mileage = :mileage, mileageUpdatedAt = :mileageAt WHERE id = :carId")
+    abstract suspend fun setCarMileage(carId: CarId, mileage: Long, mileageAt: Long): Int
 
     @Transaction
     open suspend fun insertWithCarMileage(
         record: ServiceRecordEntity,
         // null = leave the car as is
-        newCarMileage: Long?
+        newCarMileage: Long?,
+        newCarMileageAt: Long?
     ) {
         insert(record)
         if (newCarMileage != null) {
-            check(setCarMileage(record.carId, newCarMileage) == 1) { "Car ${record.carId} not found" }
+            check(setCarMileage(record.carId, newCarMileage, checkNotNull(newCarMileageAt)) == 1) {
+                "Car ${record.carId} not found"
+            }
         }
     }
 
@@ -48,11 +51,14 @@ abstract class ServiceRecordDao {
     open suspend fun updateWithCarMileage(
         recordUpdate: ServiceRecordUpdate,
         // null = leave the car as is
-        newCarMileage: Long?
+        newCarMileage: Long?,
+        newCarMileageAt: Long?
     ) {
         update(recordUpdate)
         if (newCarMileage != null) {
-            check(setCarMileage(recordUpdate.carId, newCarMileage) == 1) { "Car ${recordUpdate.carId} not found" }
+            check(setCarMileage(recordUpdate.carId, newCarMileage, checkNotNull(newCarMileageAt)) == 1) {
+                "Car ${recordUpdate.carId} not found"
+            }
         }
     }
 
@@ -83,4 +89,10 @@ abstract class ServiceRecordDao {
 
     @Query("SELECT * FROM service_records WHERE carId = :carId ORDER BY date DESC")
     abstract fun observeByCar(carId: CarId): Flow<List<ServiceRecordWithCategory>>
+
+    @Query("SELECT * FROM service_records")
+    abstract fun observeAll(): Flow<List<ServiceRecordEntity>>
+
+    @Query("SELECT * FROM service_records")
+    abstract suspend fun getAll(): List<ServiceRecordEntity>
 }

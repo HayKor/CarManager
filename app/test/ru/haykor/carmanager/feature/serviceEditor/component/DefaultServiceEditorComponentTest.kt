@@ -11,6 +11,11 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -20,6 +25,8 @@ import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.error.DataError
 import ru.haykor.carmanager.core.domain.fixtures.FakeCarRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakePhotoRepository
+import ru.haykor.carmanager.core.domain.fixtures.FakeReminderRuleRepository
+import ru.haykor.carmanager.core.domain.fixtures.FakeReminderScheduler
 import ru.haykor.carmanager.core.domain.fixtures.FakeServiceCategoryRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeServiceRecordRepository
 import ru.haykor.carmanager.core.domain.fixtures.aCar
@@ -29,6 +36,7 @@ import ru.haykor.carmanager.core.domain.fixtures.clock
 import ru.haykor.carmanager.core.domain.fixtures.recordParser
 import ru.haykor.carmanager.core.domain.model.EditorMode
 import ru.haykor.carmanager.core.domain.model.RecordField
+import ru.haykor.carmanager.core.domain.model.ReminderRule
 import ru.haykor.carmanager.core.domain.usecase.GetInitialServiceEditorDataUseCase
 import ru.haykor.carmanager.core.domain.usecase.SaveServiceRecordUseCase
 import ru.haykor.carmanager.core.result.DataResult
@@ -39,6 +47,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DefaultServiceEditorComponentTest {
@@ -46,6 +55,21 @@ class DefaultServiceEditorComponentTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val carId = CarId("car")
     private val category = aCategory(id = ServiceCategoryId("category"), name = "Maintenance")
+    private val otherCategory = aCategory(id = ServiceCategoryId("other"), name = "Tires")
+    private val rule = ReminderRule(
+        categoryId = category.id,
+        carId = null,
+        intervalKm = 10_000,
+        intervalMonths = 12,
+        enabled = true
+    )
+    private val otherRule = ReminderRule(
+        categoryId = otherCategory.id,
+        carId = null,
+        intervalKm = 5_000,
+        intervalMonths = 6,
+        enabled = true
+    )
     private val car = aCar(id = carId, mileage = 100_000)
     private val existingRecord = aRecord(
         id = ServiceRecordId("record"),
@@ -68,8 +92,9 @@ class DefaultServiceEditorComponentTest {
 
     private val carRepository = FakeCarRepository(listOf(car))
     private val recordRepository = FakeServiceRecordRepository(listOf(existingRecord), category)
-    private val categoryRepository = FakeServiceCategoryRepository(listOf(category))
+    private val categoryRepository = FakeServiceCategoryRepository(listOf(category, otherCategory))
     private val photoRepository = FakePhotoRepository()
+    private val reminderScheduler = FakeReminderScheduler()
     private var closeCount: Int = 0
 
     @Before
@@ -579,11 +604,220 @@ class DefaultServiceEditorComponentTest {
 
     // endregion
 
+    // region next due
+
+    @Test
+    fun `prefills next due from the active rule`() = runTest(dispatcher) {
+        val component = createComponent(rules = listOf(rule))
+
+        val state = component.state.value as Form
+        assertEquals(rule, state.nextDue.rule)
+        assertEquals("110000", state.nextDue.kmText)
+        assertEquals(expectedDueDate(clock.now().toEpochMilliseconds(), 12), state.nextDue.date)
+        assertEquals("", state.input.nextDueKm)
+        assertNull(state.input.nextDueDate)
+        assertFalse(state.isDirty)
+    }
+
+    @Test
+    fun `expanded but untouched values are not saved on create`() = runTest(dispatcher) {
+        val component = createComponent(rules = listOf(rule))
+        component.accept(ServiceEditorIntent.NextDueExpanded(true))
+
+        component.accept(ServiceEditorIntent.SaveClicked)
+
+        val draft = recordRepository.created.single()
+        assertNull(draft.nextDueKm)
+        assertNull(draft.nextDueDate)
+    }
+
+    @Test
+    fun `unchanged edit preserves existing overrides`() = runTest(dispatcher) {
+        val overrideDate = expectedDueDate(0L, 24)
+        val record = editableRecord.copy(nextDueKm = 120_000, nextDueDate = overrideDate)
+        val records = FakeServiceRecordRepository(listOf(record), category)
+        val component = createComponent(mode = EditorMode.Edit(record.id), records = records, rules = listOf(rule))
+
+        val state = component.state.value as Form
+        assertEquals("120000", state.nextDue.kmText)
+        assertEquals(overrideDate, state.nextDue.date)
+
+        component.accept(ServiceEditorIntent.SaveClicked)
+
+        val draft = records.updated.single().second
+        assertEquals(120_000L, draft.nextDueKm)
+        assertEquals(overrideDate, draft.nextDueDate)
+    }
+
+    @Test
+    fun `edited next due km is saved, untouched date stays null`() = runTest(dispatcher) {
+        val component = createComponent(rules = listOf(rule))
+
+        component.accept(ServiceEditorIntent.FieldChanged(RecordField.NEXT_DUE_KM, "115000"))
+
+        val state = component.state.value as Form
+        assertTrue(state.nextDue.kmTouched)
+        assertEquals("115000", state.input.nextDueKm)
+        assertNull(state.input.nextDueDate)
+
+        component.accept(ServiceEditorIntent.SaveClicked)
+
+        val draft = recordRepository.created.single()
+        assertEquals(115_000L, draft.nextDueKm)
+        assertNull(draft.nextDueDate)
+    }
+
+    @Test
+    fun `category change resets the next due overrides`() = runTest(dispatcher) {
+        val component = createComponent(rules = listOf(rule, otherRule))
+        component.accept(ServiceEditorIntent.FieldChanged(RecordField.NEXT_DUE_KM, "115000"))
+        component.accept(ServiceEditorIntent.NextDueDatePicked(expectedDueDate(0L, 3)))
+        component.accept(ServiceEditorIntent.NextDueExpanded(true))
+
+        component.accept(ServiceEditorIntent.CategoryPicked(otherCategory.id))
+
+        val state = component.state.value as Form
+        assertEquals("", state.input.nextDueKm)
+        assertNull(state.input.nextDueDate)
+        assertEquals(otherRule, state.nextDue.rule)
+        assertFalse(state.nextDue.kmTouched)
+        assertFalse(state.nextDue.dateTouched)
+        assertFalse(state.nextDue.expanded)
+        assertEquals("105000", state.nextDue.kmText)
+    }
+
+    @Test
+    fun `no rule shows the settings hint and disables fields`() = runTest(dispatcher) {
+        val overrideDate = expectedDueDate(0L, 24)
+        val record = editableRecord.copy(nextDueKm = 120_000, nextDueDate = overrideDate)
+        val records = FakeServiceRecordRepository(listOf(record), category)
+        val component = createComponent(mode = EditorMode.Edit(record.id), records = records)
+
+        val state = component.state.value as Form
+        assertNull(state.nextDue.rule)
+        assertEquals("120000", state.input.nextDueKm)
+        assertEquals(overrideDate, state.input.nextDueDate)
+
+        component.accept(ServiceEditorIntent.SaveClicked)
+
+        val draft = records.updated.single().second
+        assertEquals(120_000L, draft.nextDueKm)
+        assertEquals(overrideDate, draft.nextDueDate)
+    }
+
+    @Test
+    fun `reset to rule clears the overrides`() = runTest(dispatcher) {
+        val component = createComponent(rules = listOf(rule))
+        component.accept(ServiceEditorIntent.FieldChanged(RecordField.NEXT_DUE_KM, "115000"))
+        component.accept(ServiceEditorIntent.NextDueDatePicked(expectedDueDate(0L, 3)))
+
+        component.accept(ServiceEditorIntent.ResetNextDueClicked)
+
+        val state = component.state.value as Form
+        assertEquals("", state.input.nextDueKm)
+        assertNull(state.input.nextDueDate)
+        assertFalse(state.nextDue.kmTouched)
+        assertFalse(state.nextDue.dateTouched)
+        assertEquals("110000", state.nextDue.kmText)
+        assertEquals(expectedDueDate(clock.now().toEpochMilliseconds(), 12), state.nextDue.date)
+        assertFalse(state.isDirty)
+    }
+
+    @Test
+    fun `untouched prefill follows record mileage and date changes`() = runTest(dispatcher) {
+        val component = createComponent(rules = listOf(rule))
+        val newDate = expectedDueDate(clock.now().toEpochMilliseconds(), 1)
+
+        component.accept(ServiceEditorIntent.FieldChanged(RecordField.AT_MILEAGE, "120000"))
+        component.accept(ServiceEditorIntent.DatePicked(newDate))
+
+        val state = component.state.value as Form
+        assertEquals("130000", state.nextDue.kmText)
+        assertEquals(expectedDueDate(newDate, 12), state.nextDue.date)
+        assertEquals("", state.input.nextDueKm)
+        assertNull(state.input.nextDueDate)
+    }
+
+    @Test
+    fun `disabled car rule shows the settings hint`() = runTest(dispatcher) {
+        val overrideDate = expectedDueDate(0L, 24)
+        val record = editableRecord.copy(nextDueKm = 120_000, nextDueDate = overrideDate)
+        val records = FakeServiceRecordRepository(listOf(record), category)
+        val component = createComponent(
+            mode = EditorMode.Edit(record.id),
+            records = records,
+            rules = listOf(rule, rule.copy(carId = carId, enabled = false))
+        )
+
+        val state = component.state.value as Form
+        assertNull(state.nextDue.rule)
+        assertEquals("120000", state.input.nextDueKm)
+        assertEquals(overrideDate, state.input.nextDueDate)
+
+        component.accept(ServiceEditorIntent.SaveClicked)
+
+        val draft = records.updated.single().second
+        assertEquals(120_000L, draft.nextDueKm)
+        assertEquals(overrideDate, draft.nextDueDate)
+    }
+
+    @Test
+    fun `disabled category rule shows the settings hint`() = runTest(dispatcher) {
+        val component = createComponent(rules = listOf(rule.copy(enabled = false)))
+
+        val state = component.state.value as Form
+        assertNull(state.nextDue.rule)
+        assertEquals("", state.nextDue.kmText)
+        assertNull(state.nextDue.date)
+    }
+
+    @Test
+    fun `rule without intervals shows the settings hint`() = runTest(dispatcher) {
+        val component = createComponent(
+            rules = listOf(rule.copy(intervalKm = null, intervalMonths = null))
+        )
+
+        val state = component.state.value as Form
+        assertNull(state.nextDue.rule)
+        assertEquals("", state.nextDue.kmText)
+        assertNull(state.nextDue.date)
+    }
+
+    @Test
+    fun `save requests an immediate reminder check`() = runTest(dispatcher) {
+        val component = createComponent()
+
+        component.accept(ServiceEditorIntent.SaveClicked)
+
+        assertEquals(1, reminderScheduler.immediateChecks)
+        assertEquals(1, closeCount)
+    }
+
+    @Test
+    fun `delete requests an immediate reminder check`() = runTest(dispatcher) {
+        val component = createComponent(mode = EditorMode.Edit(existingRecord.id))
+
+        component.accept(ServiceEditorIntent.DeleteClicked)
+
+        assertEquals(1, reminderScheduler.immediateChecks)
+    }
+
+    // endregion
+
+    private fun expectedDueDate(date: Long, months: Int): Long {
+        val zone = TimeZone.currentSystemDefault()
+        return Instant.fromEpochMilliseconds(date).toLocalDateTime(zone).date
+            .plus(months, DateTimeUnit.MONTH)
+            .atStartOfDayIn(zone)
+            .toEpochMilliseconds()
+    }
+
     private fun createComponent(
         mode: EditorMode = EditorMode.Create(carId),
         lifecycleRegistry: LifecycleRegistry = LifecycleRegistry(),
         backDispatcher: BackDispatcher = BackDispatcher(),
-        records: FakeServiceRecordRepository = recordRepository
+        records: FakeServiceRecordRepository = recordRepository,
+        rules: List<ReminderRule> = emptyList()
     ) = DefaultServiceEditorComponent(
         componentContext = DefaultComponentContext(lifecycleRegistry, backHandler = backDispatcher),
         editorMode = mode,
@@ -591,11 +825,13 @@ class DefaultServiceEditorComponentTest {
             carRepository,
             records,
             categoryRepository,
+            FakeReminderRuleRepository(rules),
             clock
         ),
         saveServiceRecord = SaveServiceRecordUseCase(records, carRepository, recordParser),
         recordRepo = records,
         photoRepo = photoRepository,
+        scheduler = reminderScheduler,
         onOpenImage = {},
         onBack = { closeCount++ }
     )

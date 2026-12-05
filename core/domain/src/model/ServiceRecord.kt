@@ -14,5 +14,7 @@ data class ServiceRecord(
     val photoUri: String?,
     val date: Long,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val nextDueKm: Long? = null,
+    val nextDueDate: Long? = null
 )

@@ -21,6 +21,15 @@ interface CarDao {
     @Query("SELECT * FROM cars ORDER BY createdAt")
     fun observeCars(): Flow<List<CarEntity>>
 
+    @Query("SELECT * FROM cars WHERE id = :id")
+    suspend fun get(id: CarId): CarEntity?
+
+    @Query("SELECT * FROM cars ORDER BY createdAt")
+    suspend fun getAll(): List<CarEntity>
+
+    @Query("UPDATE cars SET mileage = :mileage, mileageUpdatedAt = :at, updatedAt = :at WHERE id = :id")
+    suspend fun updateMileage(id: CarId, mileage: Long, at: Long): Int
+
     @Transaction
     @Query("SELECT * FROM cars WHERE id = :carId")
     fun observeCarWithRecords(carId: CarId): Flow<CarWithRecords?>
@@ -46,6 +55,7 @@ interface CarDao {
           c.note AS car_note, c.vin AS car_vin, c.plateCountry AS car_plateCountry,
           c.plate AS car_plate, c.mileage AS car_mileage, c.photoUri AS car_photoUri,
           c.createdAt AS car_createdAt, c.updatedAt AS car_updatedAt,
+          c.mileageUpdatedAt AS car_mileageUpdatedAt,
           r.id AS record_id, r.carId AS record_carId, r.atMileage AS record_atMileage,
           r.price AS record_price, r.categoryId AS record_categoryId, r.note AS record_note,
           r.photoUri AS record_photoUri, r.date AS record_date,

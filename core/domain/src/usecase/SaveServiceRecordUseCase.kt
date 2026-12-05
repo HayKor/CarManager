@@ -71,16 +71,19 @@ class SaveServiceRecordUseCase(
         val newCarMileage: Long? = draft.atMileage.takeIf {
             isLatest && it != carMileage && (resolution == MileageResolution.UPDATE_CAR || it > carMileage)
         }
+        val newCarMileageAt = draft.date.takeIf { newCarMileage != null }
         return when (mode) {
             is EditorMode.Create -> records.createWithMileage(
                 draft = draft,
-                newCarMileage = newCarMileage
+                newCarMileage = newCarMileage,
+                newCarMileageAt = newCarMileageAt
             )
 
             is EditorMode.Edit -> records.updateWithMileage(
                 mode.recordId,
                 draft,
-                newCarMileage = newCarMileage
+                newCarMileage = newCarMileage,
+                newCarMileageAt = newCarMileageAt
             )
         }.mapError(SaveRecordError::Data)
     }

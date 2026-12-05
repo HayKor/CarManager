@@ -17,6 +17,8 @@ import ru.haykor.carmanager.feature.carEditor.component.CarEditorComponent
 import ru.haykor.carmanager.feature.garage.component.GarageComponent
 import ru.haykor.carmanager.feature.main.component.MainComponent
 import ru.haykor.carmanager.feature.main.component.MainTab
+import ru.haykor.carmanager.feature.reminders.component.CarRemindersComponent
+import ru.haykor.carmanager.feature.reminders.component.RemindersSettingsComponent
 import ru.haykor.carmanager.feature.search.component.SearchComponent
 import ru.haykor.carmanager.feature.serviceEditor.component.ServiceEditorComponent
 import ru.haykor.carmanager.photoviewer.component.PhotoViewerComponent
@@ -26,6 +28,8 @@ class DefaultRootComponent(
     private val mainFactory: MainComponent.Factory,
     private val garageFactory: GarageComponent.Factory,
     private val searchFactory: SearchComponent.Factory,
+    private val remindersSettingsFactory: RemindersSettingsComponent.Factory,
+    private val carRemindersFactory: CarRemindersComponent.Factory,
     private val carFactory: CarComponent.Factory,
     private val carEditorFactory: CarEditorComponent.Factory,
     private val serviceEditorFactory: ServiceEditorComponent.Factory,
@@ -67,6 +71,12 @@ class DefaultRootComponent(
         navigation.pop()
     }
 
+    override fun openCar(carId: CarId) {
+        if (childStack.value.active.configuration == Config.Car(carId)) return
+        navigation.popWhile { it !is Config.Main }
+        navigation.pushNew(Config.Car(carId))
+    }
+
     private fun activeMain(): MainComponent? =
         (childStack.value.active.instance as? RootComponent.Child.Main)?.component
 
@@ -96,7 +106,8 @@ class DefaultRootComponent(
                         onOpenCar = { id -> navigation.pushNew(Config.Car(id)) },
                         onOpenRecord = { id -> navigation.pushNew(Config.ServiceEditor(EditorMode.Edit(id))) }
                     )
-                }
+                },
+                onOpenReminderRules = { navigation.pushNew(Config.ReminderRules) }
             )
         )
 
@@ -107,7 +118,8 @@ class DefaultRootComponent(
                 onBack = { navigation.pop() },
                 onOpenEdit = { navigation.pushNew(Config.CarEditor(config.carId)) },
                 onOpenRecord = { recordId -> navigation.pushNew(Config.ServiceEditor(EditorMode.Edit(recordId))) },
-                onOpenCreateRecord = { navigation.pushNew(Config.ServiceEditor(EditorMode.Create(config.carId))) }
+                onOpenCreateRecord = { navigation.pushNew(Config.ServiceEditor(EditorMode.Create(config.carId))) },
+                onOpenReminderRules = { navigation.pushNew(Config.CarReminders(config.carId)) }
             )
         )
 
@@ -117,6 +129,18 @@ class DefaultRootComponent(
                 id = config.carId,
                 onBack = { navigation.pop() }
             )
+        )
+
+        is Config.CarReminders -> RootComponent.Child.CarReminders(
+            carRemindersFactory.create(
+                ctx = ctx,
+                carId = config.carId,
+                onBack = { navigation.pop() }
+            )
+        )
+
+        Config.ReminderRules -> RootComponent.Child.ReminderRules(
+            remindersSettingsFactory.create(ctx = ctx, onBack = { navigation.pop() })
         )
 
         is Config.ServiceEditor -> RootComponent.Child.ServiceEditor(
@@ -149,6 +173,12 @@ class DefaultRootComponent(
         data class CarEditor(val carId: CarId? = null) : Config
 
         @Serializable
+        data class CarReminders(val carId: CarId) : Config
+
+        @Serializable
+        data object ReminderRules : Config
+
+        @Serializable
         data class ServiceEditor(val mode: EditorMode) : Config
 
         @Serializable
@@ -162,6 +192,8 @@ class DefaultRootComponentFactory(
     private val mainFactory: MainComponent.Factory,
     private val garageFactory: GarageComponent.Factory,
     private val searchFactory: SearchComponent.Factory,
+    private val remindersSettingsFactory: RemindersSettingsComponent.Factory,
+    private val carRemindersFactory: CarRemindersComponent.Factory,
     private val carFactory: CarComponent.Factory,
     private val carEditorFactory: CarEditorComponent.Factory,
     private val serviceEditorFactory: ServiceEditorComponent.Factory,
@@ -172,6 +204,8 @@ class DefaultRootComponentFactory(
         mainFactory = mainFactory,
         garageFactory = garageFactory,
         searchFactory = searchFactory,
+        remindersSettingsFactory = remindersSettingsFactory,
+        carRemindersFactory = carRemindersFactory,
         carFactory = carFactory,
         carEditorFactory = carEditorFactory,
         serviceEditorFactory = serviceEditorFactory,

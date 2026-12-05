@@ -4,21 +4,33 @@ import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.update
+import com.arkivanov.essenty.lifecycle.doOnResume
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.ServiceRecordId
+import ru.haykor.carmanager.core.domain.model.ReminderLevel
+import ru.haykor.carmanager.core.domain.repository.CarReminderSnoozer
 import ru.haykor.carmanager.core.domain.repository.CarRepository
+import ru.haykor.carmanager.core.domain.repository.ReminderRepository
+import ru.haykor.carmanager.core.domain.repository.ReminderScheduler
 import ru.haykor.carmanager.core.domain.repository.ServiceRecordRepository
 import ru.haykor.carmanager.core.domain.usecase.DeleteCarUseCase
+import ru.haykor.carmanager.core.domain.usecase.ObserveCarRemindersUseCase
+import ru.haykor.carmanager.core.domain.usecase.UpdateCarMileageUseCase
 import ru.haykor.carmanager.core.presentation.component.createComponentScope
 import ru.haykor.carmanager.core.result.DataResult
+import kotlin.time.Clock
+
+private const val MAX_MILEAGE = 9_999_999L
 
 class DefaultCarComponent(
     componentContext: ComponentContext,
@@ -26,10 +38,17 @@ class DefaultCarComponent(
     private val carRepository: CarRepository,
     private val recordRepository: ServiceRecordRepository,
     private val deleteCar: DeleteCarUseCase,
+    private val observeCarReminders: ObserveCarRemindersUseCase,
+    private val updateMileage: UpdateCarMileageUseCase,
+    private val scheduler: ReminderScheduler,
+    private val reminderRepository: ReminderRepository,
+    private val reminderSnoozer: CarReminderSnoozer,
+    private val clock: Clock,
     private val onBack: () -> Unit,
     private val onOpenEdit: () -> Unit,
     private val onOpenRecord: (ServiceRecordId) -> Unit,
-    private val onOpenCreateRecord: () -> Unit
+    private val onOpenCreateRecord: () -> Unit,
+    private val onOpenReminderRules: () -> Unit
 ) : CarComponent,
     ComponentContext by componentContext {
 
@@ -50,6 +69,26 @@ class DefaultCarComponent(
 
         is CarIntent.RecordClicked -> onOpenRecord(intent.recordId)
 
+        CarIntent.ReminderRulesClicked -> onOpenReminderRules()
+
+        CarIntent.SnoozeClicked -> snooze()
+
+        CarIntent.UpdateMileageClicked -> {
+            reduce(CarMutation.ShowMileageDialog)
+        }
+
+        is CarIntent.MileageChanged -> {
+            reduce(CarMutation.MileageChanged(intent.value))
+        }
+
+        CarIntent.MileageSaveClicked -> {
+            saveMileage()
+        }
+
+        CarIntent.MileageDialogDismissed -> {
+            reduce(CarMutation.HideMileageDialog)
+        }
+
         CarIntent.DeleteClicked -> {
             reduce(CarMutation.SetShowDialog(true))
         }
@@ -63,8 +102,15 @@ class DefaultCarComponent(
         }
     }
 
+    private var snoozeObservation: Job? = null
+    private var snoozeExpiry: Job? = null
+
     init {
         loadCarWithRecords()
+        observeSnooze()
+        lifecycle.doOnResume {
+            state.value.snoozedUntil?.let { updateSnoozedUntil(it) }
+        }
     }
 
     private fun loadCarWithRecords() {
@@ -73,9 +119,87 @@ class DefaultCarComponent(
                 carRepository.observeCar(id).map { car ->
                     if (car == null) CarMutation.CarNotFound else CarMutation.CarLoaded(car)
                 },
-                recordRepository.observeByCar(id).map(CarMutation::RecordsLoaded)
+                recordRepository.observeByCar(id).map(CarMutation::RecordsLoaded),
+                observeCarReminders(id).map(CarMutation::RemindersLoaded)
             ).collect { mutation ->
                 reduce(mutation)
+            }
+        }
+    }
+
+    private fun observeSnooze() {
+        snoozeObservation = scope.launch {
+            reminderRepository.observeSnoozedUntil(id).collect { updateSnoozedUntil(it) }
+        }
+    }
+
+    private fun updateSnoozedUntil(until: Long?, saveCompleted: Boolean = false) {
+        snoozeExpiry?.cancel()
+        val remaining = until?.minus(clock.now().toEpochMilliseconds()) ?: 0L
+        val activeUntil = until?.takeIf { remaining > 0 }
+        val mutation = if (saveCompleted) {
+            CarMutation.SnoozeSucceeded(activeUntil)
+        } else {
+            CarMutation.SnoozedUntilChanged(activeUntil)
+        }
+        reduce(mutation)
+
+        snoozeExpiry = activeUntil?.let { deadline ->
+            scope.launch {
+                var waitMillis = remaining
+                do {
+                    delay(waitMillis)
+                    waitMillis = deadline - clock.now().toEpochMilliseconds()
+                } while (waitMillis > 0)
+                reduce(CarMutation.SnoozedUntilChanged(null))
+            }
+        }
+    }
+
+    private fun snooze() {
+        val current = state.value
+        if (current.isSnoozing || current.snoozedUntil != null) return
+        val reminders = current.remindersSection as? RemindersSection.Loaded ?: return
+        if (reminders.items.none { it.level == ReminderLevel.SOON || it.level == ReminderLevel.OVERDUE }) return
+
+        reduce(CarMutation.SetIsSnoozing(true))
+        scope.launch {
+            when (val result = reminderSnoozer.snooze(id)) {
+                is DataResult.Success -> {
+                    // Requery after commit so a late pre-write emission cannot undo the success.
+                    snoozeObservation?.cancel()
+                    updateSnoozedUntil(result.data, saveCompleted = true)
+                    observeSnooze()
+                }
+
+                is DataResult.Failure -> {
+                    reduce(CarMutation.SetIsSnoozing(false))
+                    _events.send(CarEvent.SnoozeFailed(result.error))
+                }
+            }
+        }
+    }
+
+    private fun saveMileage() {
+        val dialog = state.value.mileageDialog as? MileageDialog.Editing ?: return
+        val value = dialog.value.trim().toLongOrNull()
+        if (value == null || value !in 0..MAX_MILEAGE) {
+            reduce(CarMutation.MileageError)
+            return
+        }
+
+        reduce(CarMutation.MileageSaving)
+        scope.launch {
+            when (updateMileage(id, value)) {
+                is DataResult.Success -> {
+                    scheduler.requestImmediateCheck()
+                    reduce(CarMutation.HideMileageDialog)
+                }
+
+                is DataResult.Failure -> {
+                    reduce(CarMutation.MileageChanged(dialog.value))
+                    reduce(CarMutation.MileageError)
+                }
             }
         }
     }
@@ -111,7 +235,13 @@ class DefaultCarComponent(
 class DefaultCarComponentFactory(
     private val carRepository: CarRepository,
     private val recordRepository: ServiceRecordRepository,
-    private val deleteCar: DeleteCarUseCase
+    private val deleteCar: DeleteCarUseCase,
+    private val observeCarReminders: ObserveCarRemindersUseCase,
+    private val updateMileage: UpdateCarMileageUseCase,
+    private val scheduler: ReminderScheduler,
+    private val reminderRepository: ReminderRepository,
+    private val reminderSnoozer: CarReminderSnoozer,
+    private val clock: Clock
 ) : CarComponent.Factory {
 
     override fun create(
@@ -120,16 +250,24 @@ class DefaultCarComponentFactory(
         onBack: () -> Unit,
         onOpenEdit: () -> Unit,
         onOpenRecord: (ServiceRecordId) -> Unit,
-        onOpenCreateRecord: () -> Unit
+        onOpenCreateRecord: () -> Unit,
+        onOpenReminderRules: () -> Unit
     ): CarComponent = DefaultCarComponent(
         ctx,
         carId,
         carRepository,
         recordRepository,
         deleteCar,
+        observeCarReminders,
+        updateMileage,
+        scheduler,
+        reminderRepository,
+        reminderSnoozer,
+        clock,
         onBack,
         onOpenEdit,
         onOpenRecord,
-        onOpenCreateRecord
+        onOpenCreateRecord,
+        onOpenReminderRules
     )
 }

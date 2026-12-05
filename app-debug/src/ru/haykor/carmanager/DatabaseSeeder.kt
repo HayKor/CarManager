@@ -5,6 +5,7 @@ import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
 import ru.haykor.carmanager.core.common.StartupTask
 import ru.haykor.carmanager.core.data.local.dao.CarDao
+import ru.haykor.carmanager.core.data.local.dao.ReminderRuleDao
 import ru.haykor.carmanager.core.data.local.dao.ServiceCategoryDao
 import ru.haykor.carmanager.core.data.local.dao.ServiceRecordDao
 import ru.haykor.carmanager.core.data.local.entity.car.CarEntity
@@ -22,28 +23,27 @@ class DatabaseSeeder(
     private val carDao: CarDao,
     private val recordDao: ServiceRecordDao,
     private val categoryDao: ServiceCategoryDao,
+    private val ruleDao: ReminderRuleDao,
     private val clock: Clock
 ) : StartupTask {
 
     override suspend fun run() {
-        if (carDao.hasAny()) return
-
         val now = clock.now().toEpochMilliseconds()
         val dayInMillis = 86_400_000L
 
-        val maintenanceCat = ServiceCategoryEntity(id = ServiceCategoryId.random(), name = "Scheduled Maintenance")
-        val oilChangeCat = ServiceCategoryEntity(id = ServiceCategoryId.random(), name = "Oil Change")
-        val tireReplacementCat = ServiceCategoryEntity(id = ServiceCategoryId.random(), name = "Tire Replacement")
-        val brakeServiceCat = ServiceCategoryEntity(id = ServiceCategoryId.random(), name = "Brake Service")
-        val repairCat = ServiceCategoryEntity(id = ServiceCategoryId.random(), name = "Repair")
+        if (categoryDao.getAll().isEmpty()) {
+            categoryDao.insertAll(defaultCategories())
+        }
+        val categories = categoryDao.getAll().associateBy { it.name }
+        seedDefaultReminderRules(ruleDao, categories)
 
-        val categories = listOf(
-            maintenanceCat,
-            oilChangeCat,
-            tireReplacementCat,
-            brakeServiceCat,
-            repairCat
-        )
+        if (carDao.hasAny()) return
+
+        val maintenanceCat = categories.getValue("Scheduled Maintenance")
+        val oilChangeCat = categories.getValue("Oil Change")
+        val tireReplacementCat = categories.getValue("Tire Replacement")
+        val brakeServiceCat = categories.getValue("Brake Service")
+        val repairCat = categories.getValue("Repair")
 
         val nissan = CarEntity(
             id = CarId.random(),
@@ -261,8 +261,19 @@ class DatabaseSeeder(
             )
         )
 
-        categoryDao.insertAll(categories)
         carDao.insertAll(cars)
         recordDao.insertAll(records)
+        records.groupBy { it.carId }.forEach { (carId, carRecords) ->
+            val car = cars.first { it.id == carId }
+            recordDao.setCarMileage(carId, car.mileage, carRecords.maxOf { it.date })
+        }
     }
+
+    private fun defaultCategories() = listOf(
+        ServiceCategoryEntity(id = ServiceCategoryId.random(), name = "Scheduled Maintenance"),
+        ServiceCategoryEntity(id = ServiceCategoryId.random(), name = "Oil Change"),
+        ServiceCategoryEntity(id = ServiceCategoryId.random(), name = "Tire Replacement"),
+        ServiceCategoryEntity(id = ServiceCategoryId.random(), name = "Brake Service"),
+        ServiceCategoryEntity(id = ServiceCategoryId.random(), name = "Repair")
+    )
 }

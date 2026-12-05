@@ -21,6 +21,8 @@ import ru.haykor.carmanager.core.ui.ScreenTransition
 import ru.haykor.carmanager.feature.car.ui.CarScreen
 import ru.haykor.carmanager.feature.carEditor.ui.CarEditorScreen
 import ru.haykor.carmanager.feature.main.ui.MainScreen
+import ru.haykor.carmanager.feature.reminders.ui.CarRemindersScreen
+import ru.haykor.carmanager.feature.reminders.ui.RemindersSettingsScreen
 import ru.haykor.carmanager.feature.serviceEditor.ui.ServiceEditorScreen
 import ru.haykor.carmanager.photoviewer.ui.PhotoViewerScreen
 import ru.haykor.carmanager.root.component.RootComponent
@@ -104,6 +106,14 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
 
                             is RootComponent.Child.CarEditor -> {
                                 CarEditorScreen(child.component)
+                            }
+
+                            is RootComponent.Child.CarReminders -> {
+                                CarRemindersScreen(child.component)
+                            }
+
+                            is RootComponent.Child.ReminderRules -> {
+                                RemindersSettingsScreen(child.component)
                             }
 
                             is RootComponent.Child.ServiceEditor -> {

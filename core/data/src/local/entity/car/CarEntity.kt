@@ -18,5 +18,6 @@ data class CarEntity(
     val mileage: Long,
     val photoUri: String?,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val mileageUpdatedAt: Long? = null
 )

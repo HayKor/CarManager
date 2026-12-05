@@ -18,6 +18,7 @@ import org.junit.Test
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.error.DataError
 import ru.haykor.carmanager.core.domain.fixtures.FakeCarRepository
+import ru.haykor.carmanager.core.domain.fixtures.FakeReminderScheduler
 import ru.haykor.carmanager.core.domain.fixtures.aCar
 import ru.haykor.carmanager.core.domain.fixtures.allRequiredErrors
 import ru.haykor.carmanager.core.domain.fixtures.carParser
@@ -34,6 +35,7 @@ class DefaultCarEditorComponentTest {
 
     private val dispatcher = UnconfinedTestDispatcher()
     private val carRepository = FakeCarRepository(listOf(defaultCar))
+    private val scheduler = FakeReminderScheduler()
     private var closeCount: Int = 0
 
     @Before
@@ -101,6 +103,17 @@ class DefaultCarEditorComponentTest {
         assertEquals(1, carRepository.updated.size)
         assertEquals(1, closeCount)
         assertEquals(0, carRepository.created.size)
+    }
+
+    @Test
+    fun `successful car save requests an immediate reminder check`() = runTest(dispatcher) {
+        val component = createComponent(id = null)
+        fillForm(component)
+
+        component.accept(CarEditorIntent.SaveClicked)
+
+        assertEquals(1, carRepository.created.size)
+        assertEquals(1, scheduler.immediateChecks)
     }
 
     @Test
@@ -328,6 +341,7 @@ class DefaultCarEditorComponentTest {
         id = id,
         carRepository = carRepository,
         parser = carParser,
+        scheduler = scheduler,
         onBack = { closeCount++ }
     )
 

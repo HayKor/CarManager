@@ -8,7 +8,8 @@ import ru.haykor.carmanager.feature.search.component.SearchComponent
 
 enum class MainTab {
     Garage,
-    Search
+    Search,
+    Settings
 }
 
 interface MainComponent {
@@ -27,13 +28,18 @@ interface MainComponent {
         data class Search(val component: SearchComponent) : Child {
             override val tab = MainTab.Search
         }
+
+        data class Settings(val onOpenReminderRules: () -> Unit) : Child {
+            override val tab = MainTab.Settings
+        }
     }
 
     fun interface Factory {
         fun create(
             ctx: ComponentContext,
             garage: (ComponentContext) -> GarageComponent,
-            search: (ComponentContext) -> SearchComponent
+            search: (ComponentContext) -> SearchComponent,
+            onOpenReminderRules: () -> Unit
         ): MainComponent
     }
 }

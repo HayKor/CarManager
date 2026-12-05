@@ -13,10 +13,12 @@ class DefaultMainComponentFactory : MainComponent.Factory {
     override fun create(
         ctx: ComponentContext,
         garage: (ComponentContext) -> GarageComponent,
-        search: (ComponentContext) -> SearchComponent
+        search: (ComponentContext) -> SearchComponent,
+        onOpenReminderRules: () -> Unit
     ): MainComponent = DefaultMainComponent(
         componentContext = ctx,
         garage = garage,
-        search = search
+        search = search,
+        onOpenReminderRules = onOpenReminderRules
     )
 }

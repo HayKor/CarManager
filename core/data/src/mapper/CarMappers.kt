@@ -18,10 +18,11 @@ fun CarEntity.toDomain() = Car(
     mileage = mileage,
     photoUri = photoUri,
     createdAt = createdAt,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    mileageUpdatedAt = mileageUpdatedAt
 )
 
-fun CarDraft.toEntity(id: CarId, createdAt: Long, updatedAt: Long) = CarEntity(
+fun CarDraft.toEntity(id: CarId, createdAt: Long, updatedAt: Long, mileageUpdatedAt: Long?) = CarEntity(
     id = id,
     brand = brand,
     model = model,
@@ -33,10 +34,11 @@ fun CarDraft.toEntity(id: CarId, createdAt: Long, updatedAt: Long) = CarEntity(
     mileage = mileage,
     photoUri = photoUri,
     createdAt = createdAt,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    mileageUpdatedAt = mileageUpdatedAt
 )
 
-fun CarDraft.toUpdate(id: CarId, now: Long) = CarUpdate(
+fun CarDraft.toUpdate(id: CarId, now: Long, mileageUpdatedAt: Long?) = CarUpdate(
     id = id,
     brand = brand,
     model = model,
@@ -47,5 +49,6 @@ fun CarDraft.toUpdate(id: CarId, now: Long) = CarUpdate(
     plate = plate,
     mileage = mileage,
     photoUri = photoUri,
-    updatedAt = now
+    updatedAt = now,
+    mileageUpdatedAt = mileageUpdatedAt
 )

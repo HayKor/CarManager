@@ -1,11 +1,31 @@
 package ru.haykor.carmanager.feature.serviceEditor.component
 
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.error.DataError
 import ru.haykor.carmanager.core.domain.model.*
+import ru.haykor.carmanager.core.domain.reminder.ReminderCalculator
 import ru.haykor.carmanager.feature.serviceEditor.component.ServiceEditorState.Form
+import kotlin.time.Instant
 
 data class MileageConflict(val carMileage: Long, val recordMileage: Long)
+
+/**
+ * [kmText] and [date] are display values: the saved override if the user edited it, the computed
+ * prefill otherwise. The prefill is never written into the input while the dimension is untouched.
+ */
+data class NextDueState(
+    val rule: ReminderRule?,
+    val kmText: String = "",
+    val date: Long? = null,
+    val kmTouched: Boolean = false,
+    val dateTouched: Boolean = false,
+    val expanded: Boolean = false
+)
 
 sealed interface ServiceEditorState {
     data object Loading : ServiceEditorState
@@ -21,7 +41,9 @@ sealed interface ServiceEditorState {
         val isDeleting: Boolean = false,
         val isImporting: Boolean = false,
         val mileageConflict: MileageConflict? = null,
-        val isExitDialogVisible: Boolean = false
+        val isExitDialogVisible: Boolean = false,
+        val rules: List<ReminderRule> = emptyList(),
+        val nextDue: NextDueState = NextDueState(rule = null)
     ) : ServiceEditorState {
 
         val isDirty: Boolean
@@ -38,6 +60,9 @@ sealed interface ServiceEditorIntent {
 
     data class CategoryPicked(val categoryId: ServiceCategoryId) : ServiceEditorIntent
     data class DatePicked(val date: Long) : ServiceEditorIntent
+    data class NextDueDatePicked(val date: Long) : ServiceEditorIntent
+    data class NextDueExpanded(val expanded: Boolean) : ServiceEditorIntent
+    data object ResetNextDueClicked : ServiceEditorIntent
 
     data object ImageClicked : ServiceEditorIntent
 
@@ -70,7 +95,8 @@ sealed interface ServiceEditorMutation {
     data class InitialFormLoaded(
         val input: ServiceRecordFormInput,
         val car: Car,
-        val categories: List<ServiceCategory>
+        val categories: List<ServiceCategory>,
+        val rules: List<ReminderRule> = emptyList()
     ) : ServiceEditorMutation
 
     data class FieldChanged(val field: RecordField, val value: String) : ServiceEditorMutation
@@ -80,6 +106,9 @@ sealed interface ServiceEditorMutation {
 
     data class CategoryPicked(val categoryId: ServiceCategoryId) : ServiceEditorMutation
     data class DatePicked(val date: Long) : ServiceEditorMutation
+    data class NextDueDatePicked(val date: Long) : ServiceEditorMutation
+    data class SetNextDueExpanded(val expanded: Boolean) : ServiceEditorMutation
+    data object NextDueReset : ServiceEditorMutation
     data class ImagePicked(val imagePath: String?) : ServiceEditorMutation
     data object ImageUnpinned : ServiceEditorMutation
 
@@ -101,18 +130,21 @@ object ServiceEditorReducer {
                 input = mutation.input,
                 initialInput = mutation.input,
                 car = mutation.car,
-                categories = mutation.categories
+                categories = mutation.categories,
+                rules = mutation.rules,
+                nextDue = mutation.input.resolveNextDue(mutation.rules)
             )
         }
 
         is ServiceEditorMutation.FieldChanged -> {
             (state as? Form)?.let {
-                it.copy(
-                    input = it.input.change(
-                        mutation.field,
-                        mutation.value
-                    )
-                )
+                val input = it.input.change(mutation.field, mutation.value)
+                val nextDue = when (mutation.field) {
+                    RecordField.NEXT_DUE_KM -> it.nextDue.copy(kmTouched = true)
+                    RecordField.NEXT_DUE_DATE -> it.nextDue.copy(dateTouched = true)
+                    else -> it.nextDue
+                }
+                it.copy(input = input, nextDue = nextDue.withDisplayOf(input))
             } ?: state
         }
 
@@ -130,13 +162,45 @@ object ServiceEditorReducer {
 
         is ServiceEditorMutation.CategoryPicked -> {
             (state as? Form)?.let {
-                it.copy(input = it.input.copy(categoryId = mutation.categoryId))
+                val input = it.input.copy(
+                    categoryId = mutation.categoryId,
+                    nextDueKm = "",
+                    nextDueDate = null
+                )
+                it.copy(input = input, nextDue = input.resolveNextDue(it.rules))
             } ?: state
         }
 
         is ServiceEditorMutation.DatePicked -> {
             (state as? Form)?.let {
-                it.copy(input = it.input.copy(date = mutation.date))
+                val input = it.input.copy(date = mutation.date)
+                it.copy(input = input, nextDue = it.nextDue.withDisplayOf(input))
+            } ?: state
+        }
+
+        is ServiceEditorMutation.NextDueDatePicked -> {
+            (state as? Form)?.let {
+                val input = it.input.copy(nextDueDate = mutation.date)
+                it.copy(
+                    input = input,
+                    nextDue = it.nextDue.copy(dateTouched = true).withDisplayOf(input)
+                )
+            } ?: state
+        }
+
+        is ServiceEditorMutation.SetNextDueExpanded -> {
+            (state as? Form)?.let {
+                it.copy(nextDue = it.nextDue.copy(expanded = mutation.expanded))
+            } ?: state
+        }
+
+        ServiceEditorMutation.NextDueReset -> {
+            (state as? Form)?.let {
+                val input = it.input.copy(nextDueKm = "", nextDueDate = null)
+                it.copy(
+                    input = input,
+                    nextDue = it.nextDue.copy(kmTouched = false, dateTouched = false).withDisplayOf(input)
+                )
             } ?: state
         }
 
@@ -182,4 +246,46 @@ private fun ServiceRecordFormInput.change(field: RecordField, value: String) = w
     RecordField.AT_MILEAGE -> copy(atMileage = value)
     RecordField.NOTE -> copy(note = value)
     RecordField.PRICE -> copy(price = value)
+    RecordField.NEXT_DUE_KM -> copy(nextDueKm = value)
+    RecordField.NEXT_DUE_DATE -> copy(nextDueDate = value.toLongOrNull())
+}
+
+private fun ServiceRecordFormInput.resolveNextDue(rules: List<ReminderRule>): NextDueState =
+    NextDueState(rule = ReminderCalculator.resolveRule(categoryId, carId, rules)?.takeIf { it.isActive })
+        .withDisplayOf(this)
+
+/** resolveRule returns disabled rules too; only an enabled rule with an interval is usable. */
+private val ReminderRule.isActive: Boolean
+    get() = enabled && (intervalKm != null || intervalMonths != null)
+
+/**
+ * Recomputes the display values for untouched dimensions from the active rule. A dimension the
+ * user has touched, or a saved override already in the input, is shown as-is.
+ */
+private fun NextDueState.withDisplayOf(input: ServiceRecordFormInput): NextDueState {
+    val prefillKm = rule?.intervalKm?.let { interval ->
+        input.atMileage.toLongOrNull()?.let { (it + interval).toString() }
+    }
+    val prefillDate = rule?.intervalMonths?.let { input.date.plusMonthsAtStartOfDay(it) }
+
+    return copy(
+        kmText = when {
+            kmTouched -> input.nextDueKm
+            input.nextDueKm.isNotBlank() -> input.nextDueKm
+            else -> prefillKm.orEmpty()
+        },
+        date = when {
+            dateTouched -> input.nextDueDate
+            input.nextDueDate != null -> input.nextDueDate
+            else -> prefillDate
+        }
+    )
+}
+
+private fun Long.plusMonthsAtStartOfDay(months: Int): Long {
+    val zone = TimeZone.currentSystemDefault()
+    return Instant.fromEpochMilliseconds(this).toLocalDateTime(zone).date
+        .plus(months, DateTimeUnit.MONTH)
+        .atStartOfDayIn(zone)
+        .toEpochMilliseconds()
 }
