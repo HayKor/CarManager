@@ -280,6 +280,32 @@ class DefaultSearchComponentTest {
         assertEquals(Content.Results(emptyList()), component.state.value.content)
     }
 
+    @Test
+    fun `deleted category is pruned from active and draft filters`() = runTest(dispatcher) {
+        val oil = aCategory(id = ServiceCategoryId("oil"), name = "Oil Change")
+        val repair = aCategory(id = ServiceCategoryId("repair"), name = "Repair")
+        val categoriesRepo = FakeServiceCategoryRepository(listOf(oil, repair))
+        val component = createComponent(categoryRepository = categoriesRepo)
+        advanceTimeBy(301)
+        runCurrent()
+
+        component.accept(SearchIntent.OpenFilters)
+        component.accept(SearchIntent.ToggleCategory(oil.id))
+        component.accept(SearchIntent.ToggleCategory(repair.id))
+        component.accept(SearchIntent.ApplyFilters)
+        advanceTimeBy(301)
+        runCurrent()
+        assertEquals(setOf(oil.id, repair.id), component.state.value.filters.categories)
+
+        categoriesRepo.emit(listOf(repair))
+        advanceTimeBy(301)
+        runCurrent()
+
+        assertEquals(setOf(repair.id), component.state.value.filters.categories)
+        assertEquals(setOf(repair.id), component.state.value.draftFilters.categories)
+        assertEquals(setOf(repair.id), repository.searches.last().filters.categories)
+    }
+
     private fun createComponent(
         carRepository: FakeCarRepository = this.carRepository,
         categoryRepository: FakeServiceCategoryRepository = this.categoryRepository,
