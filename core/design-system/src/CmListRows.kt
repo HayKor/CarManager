@@ -35,6 +35,12 @@ fun <T> CmSegmentedColumn(
     }
 }
 
+@Composable
+fun CmSegmentedColumn(items: List<@Composable (shape: Shape) -> Unit>, modifier: Modifier = Modifier) =
+    CmSegmentedColumn(items = items, modifier = modifier) { render, shape ->
+        render(shape)
+    }
+
 /* A row that opens another page */
 @Composable
 fun CmNavRow(
