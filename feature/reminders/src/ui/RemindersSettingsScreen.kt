@@ -13,16 +13,17 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -131,7 +132,7 @@ internal fun RemindersSettingsContent(
             itemsIndexed(state.rows, key = { _, row -> row.category.id.value }) { index, row ->
                 ReminderRuleRow(
                     row = row,
-                    shape = cmSegmentShape(index, state.rows.size),
+                    shapes = cmSegmentedShape(index, state.rows.size),
                     onEdit = { onIntent(RemindersSettingsIntent.EditClicked(row.category.id)) },
                     onToggle = { enabled -> onIntent(RemindersSettingsIntent.Toggled(row.category.id, enabled)) }
                 )
@@ -148,12 +149,20 @@ internal fun RemindersSettingsContent(
 }
 
 @Composable
-private fun ReminderRuleRow(row: CategoryRuleRow, shape: Shape, onEdit: () -> Unit, onToggle: (Boolean) -> Unit) {
+private fun ReminderRuleRow(
+    row: CategoryRuleRow,
+    shapes: ListItemShapes,
+    onEdit: () -> Unit,
+    onToggle: (Boolean) -> Unit
+) {
     val spacing = LocalSpacing.current
     val enabled = row.pendingSave == null
     val checked = row.rule?.enabled == true
 
-    ListItem(
+    SegmentedListItem(
+        onClick = { onToggle(!checked) },
+        shapes = shapes,
+        enabled = enabled,
         supportingContent = { Text(intervalSummary(row.rule)) },
         trailingContent = {
             Row(
@@ -169,11 +178,17 @@ private fun ReminderRuleRow(row: CategoryRuleRow, shape: Shape, onEdit: () -> Un
                 }
             }
         },
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        verticalAlignment = Alignment.CenterVertically,
+        colors = ListItemDefaults.segmentedColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        ),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onToggle)
+            .semantics {
+                role = Role.Switch
+                toggleableState = ToggleableState(checked)
+            }
     ) {
         Text(row.category.name)
     }
@@ -199,14 +214,16 @@ internal fun intervalSummary(rule: ReminderRule?): String {
 
 @Composable
 private fun NotificationsOffBanner(onOpenSettings: () -> Unit) {
-    ListItem(
+    SegmentedListItem(
+        shapes = cmSegmentedShape(0, 1),
         supportingContent = { Text(stringResource(Res.string.settings_notifications_off_description)) },
         trailingContent = {
             TextButton(onClick = onOpenSettings) {
                 Text(stringResource(Res.string.settings_open_notification_settings))
             }
         },
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.errorContainer)
+        verticalAlignment = Alignment.CenterVertically,
+        colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.errorContainer)
     ) {
         Text(stringResource(Res.string.settings_notifications_off))
     }

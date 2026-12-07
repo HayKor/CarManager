@@ -3,14 +3,14 @@ package ru.haykor.carmanager.core.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.painterResource
@@ -26,7 +26,7 @@ fun ServiceRecordRow(
     record: ServiceRecordDetails,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    shape: Shape = RectangleShape
+    shapes: ListItemShapes = ListItemDefaults.shapes()
 ) {
     val mileage = stringResource(Res.string.mileage_km, formatNumber(record.record.atMileage))
     val date = formatDate(record.record.date)
@@ -35,7 +35,7 @@ fun ServiceRecordRow(
     CmNavRow(
         onClick = onClick,
         modifier = modifier,
-        shape = shape,
+        shapes = shapes,
         leadingContent = { ServiceAvatar() },
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

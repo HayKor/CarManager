@@ -21,7 +21,7 @@ import ru.haykor.carmanager.*
 import ru.haykor.carmanager.core.designsystem.CmSegmentedGap
 import ru.haykor.carmanager.core.designsystem.LocalSpacing
 import ru.haykor.carmanager.core.designsystem.cmAnimateItem
-import ru.haykor.carmanager.core.designsystem.cmSegmentShape
+import ru.haykor.carmanager.core.designsystem.cmSegmentedShape
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.model.Car
 import ru.haykor.carmanager.core.domain.model.ReminderLevel
@@ -165,7 +165,7 @@ private fun GarageCarsList(
             CarCard(
                 car = car,
                 reminderLevel = reminderLevels[car.id],
-                shape = cmSegmentShape(index, items.size),
+                shapes = cmSegmentedShape(index, items.size),
                 onClick = { onIntent(GarageIntent.CarClicked(car.id)) },
                 modifier = Modifier
                     .sharedBounds(key = car.id.value)

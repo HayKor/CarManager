@@ -1,7 +1,6 @@
 package ru.haykor.carmanager.feature.categories.ui
 
 import android.widget.Toast
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,10 +16,11 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -32,8 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -60,7 +58,7 @@ import ru.haykor.carmanager.chevron_left
 import ru.haykor.carmanager.core.designsystem.CmSegmentedGap
 import ru.haykor.carmanager.core.designsystem.FormTextField
 import ru.haykor.carmanager.core.designsystem.LocalSpacing
-import ru.haykor.carmanager.core.designsystem.cmSegmentShape
+import ru.haykor.carmanager.core.designsystem.cmSegmentedShape
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.error.CategoryError
 import ru.haykor.carmanager.core.domain.model.ServiceCategory
@@ -155,7 +153,7 @@ internal fun CategoriesContent(
                 itemsIndexed(state.categories, key = { _, category -> category.id.value }) { index, category ->
                     CategoryRow(
                         category = category,
-                        shape = cmSegmentShape(index = index, count = totalRows),
+                        shapes = cmSegmentedShape(index = index, count = totalRows),
                         enabled = !state.isCheckingDelete && state.dialog == null,
                         onChangeClick = { onIntent(CategoriesIntent.ChangeClicked(category)) },
                         onDeleteClick = { onIntent(CategoriesIntent.DeleteClicked(category)) }
@@ -164,7 +162,7 @@ internal fun CategoriesContent(
 
                 item(key = "add_category") {
                     AddCategoryRow(
-                        shape = cmSegmentShape(index = state.categories.size, count = totalRows),
+                        shapes = cmSegmentedShape(index = state.categories.size, count = totalRows),
                         enabled = !state.isCheckingDelete && state.dialog == null,
                         onClick = { onIntent(CategoriesIntent.AddClicked) }
                     )
@@ -199,14 +197,18 @@ internal fun CategoriesContent(
 @Composable
 private fun CategoryRow(
     category: ServiceCategory,
-    shape: Shape,
+    shapes: ListItemShapes,
     enabled: Boolean,
     onChangeClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
     var expanded by remember(category.id) { mutableStateOf(false) }
 
-    ListItem(
+    SegmentedListItem(
+        onClick = { expanded = true },
+        shapes = shapes,
+        enabled = enabled,
+        verticalAlignment = Alignment.CenterVertically,
         trailingContent = {
             Box {
                 IconButton(
@@ -257,18 +259,23 @@ private fun CategoryRow(
                 }
             }
         },
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
+        colors = ListItemDefaults.segmentedColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        ),
+        modifier = Modifier.fillMaxWidth()
     ) {
         Text(category.name)
     }
 }
 
 @Composable
-private fun AddCategoryRow(shape: Shape, enabled: Boolean, onClick: () -> Unit) {
-    ListItem(
+private fun AddCategoryRow(shapes: ListItemShapes, enabled: Boolean, onClick: () -> Unit) {
+    SegmentedListItem(
+        onClick = onClick,
+        shapes = shapes,
+        enabled = enabled,
+        verticalAlignment = Alignment.CenterVertically,
         leadingContent = {
             Icon(
                 painter = painterResource(Res.drawable.plus),
@@ -276,11 +283,11 @@ private fun AddCategoryRow(shape: Shape, enabled: Boolean, onClick: () -> Unit) 
                 tint = MaterialTheme.colorScheme.primary
             )
         },
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .clickable(enabled = enabled, onClick = onClick)
+        colors = ListItemDefaults.segmentedColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        ),
+        modifier = Modifier.fillMaxWidth()
     ) {
         Text(
             text = stringResource(Res.string.categories_add),
