@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -23,7 +24,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
@@ -39,7 +39,7 @@ import ru.haykor.carmanager.core.designsystem.CmNavRow
 import ru.haykor.carmanager.core.designsystem.CmSectionHeader
 import ru.haykor.carmanager.core.designsystem.CmSegmentedGap
 import ru.haykor.carmanager.core.designsystem.LocalSpacing
-import ru.haykor.carmanager.core.designsystem.cmSegmentShape
+import ru.haykor.carmanager.core.designsystem.cmSegmentedShape
 import ru.haykor.carmanager.core.presentation.coroutines.ObserveAsEvents
 import ru.haykor.carmanager.feature.reminders.component.CarRemindersComponent
 import ru.haykor.carmanager.feature.reminders.component.CarRemindersEvent
@@ -139,7 +139,7 @@ internal fun CarRemindersContent(
             itemsIndexed(state.rows, key = { _, row -> row.category.id.value }) { index, row ->
                 CarRuleRowItem(
                     row = row,
-                    shape = cmSegmentShape(index, state.rows.size),
+                    shapes = cmSegmentedShape(index, state.rows.size),
                     enabled = !state.isSaving,
                     onClick = { onIntent(CarRemindersIntent.RowClicked(row.category.id)) }
                 )
@@ -158,10 +158,10 @@ internal fun CarRemindersContent(
 }
 
 @Composable
-private fun CarRuleRowItem(row: CarRuleRow, shape: Shape, enabled: Boolean, onClick: () -> Unit) {
+private fun CarRuleRowItem(row: CarRuleRow, shapes: ListItemShapes, enabled: Boolean, onClick: () -> Unit) {
     CmNavRow(
         onClick = onClick,
-        shape = shape,
+        shapes = shapes,
         enabled = enabled,
         supportingContent = if (row.mode == RuleMode.OFF) {
             null

@@ -35,7 +35,7 @@ import ru.haykor.carmanager.core.designsystem.CmFilterChip
 import ru.haykor.carmanager.core.designsystem.CmSegmentedGap
 import ru.haykor.carmanager.core.designsystem.LocalSpacing
 import ru.haykor.carmanager.core.designsystem.cmAnimateItem
-import ru.haykor.carmanager.core.designsystem.cmSegmentShape
+import ru.haykor.carmanager.core.designsystem.cmSegmentedShape
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.PlateCountry
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
@@ -274,7 +274,7 @@ private fun SearchResultsList(groups: List<CarSearchResult>, onIntent: (SearchIn
             ) { index, record ->
                 ServiceRecordRow(
                     record = record,
-                    shape = cmSegmentShape(index + 1, group.records.size + 1),
+                    shapes = cmSegmentedShape(index + 1, group.records.size + 1),
                     onClick = { onIntent(SearchIntent.RecordClicked(record.record.id)) },
                     modifier = Modifier
                         .sharedBounds(key = record.record.id.value)

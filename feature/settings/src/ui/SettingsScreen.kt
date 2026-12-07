@@ -9,11 +9,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.tooling.preview.Preview
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
@@ -94,8 +94,8 @@ internal fun SettingsContent(onIntent: (SettingsIntent) -> Unit, modifier: Modif
     ) {
         sections.forEach { section ->
             CmSectionHeader(stringResource(section.title))
-            CmSegmentedColumn(section.items) { item, shape ->
-                SettingsRow(item = item, shape = shape, onIntent = onIntent)
+            CmSegmentedColumn(section.items) { item, shapes ->
+                SettingsRow(item = item, shapes = shapes, onIntent = onIntent)
             }
         }
 
@@ -104,10 +104,10 @@ internal fun SettingsContent(onIntent: (SettingsIntent) -> Unit, modifier: Modif
 }
 
 @Composable
-private fun SettingsRow(item: SettingsItem, shape: Shape, onIntent: (SettingsIntent) -> Unit) = when (item) {
+private fun SettingsRow(item: SettingsItem, shapes: ListItemShapes, onIntent: (SettingsIntent) -> Unit) = when (item) {
     is SettingsItem.Nav -> CmNavRow(
         onClick = { onIntent(item.intent) },
-        shape = shape,
+        shapes = shapes,
         leadingContent = item.icon?.let { icon ->
             { Icon(painterResource(icon), contentDescription = null) }
         },

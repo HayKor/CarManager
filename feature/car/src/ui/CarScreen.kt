@@ -37,6 +37,7 @@ import ru.haykor.carmanager.core.designsystem.FormTextField
 import ru.haykor.carmanager.core.designsystem.LicensePlate
 import ru.haykor.carmanager.core.designsystem.LocalSpacing
 import ru.haykor.carmanager.core.designsystem.cmSegmentShape
+import ru.haykor.carmanager.core.designsystem.cmSegmentedShape
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.PlateCountry
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
@@ -398,7 +399,7 @@ fun LazyListScope.recordsDetails(recordsSection: RecordsSection, onRecordClick: 
                 itemsIndexed(recordsSection.records, key = { _, record -> record.record.id.value }) { index, record ->
                     ServiceRecordRow(
                         record = record,
-                        shape = cmSegmentShape(index, recordsSection.records.size),
+                        shapes = cmSegmentedShape(index, recordsSection.records.size),
                         onClick = { onRecordClick(record.record.id) },
                         modifier = Modifier
                             .sharedBounds(key = record.record.id.value)

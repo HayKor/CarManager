@@ -5,7 +5,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -17,28 +16,32 @@ import ru.haykor.carmanager.keyboard_arrow_right
 val CmSegmentedGap: Dp = ListItemDefaults.SegmentedGap
 
 @Composable
-fun cmSegmentShape(index: Int, count: Int): Shape = ListItemDefaults.segmentedShapes(index = index, count = count).shape
+fun cmSegmentedShape(index: Int, count: Int): ListItemShapes =
+    ListItemDefaults.segmentedShapes(index = index, count = count)
+
+@Composable
+fun cmSegmentShape(index: Int, count: Int): Shape = cmSegmentedShape(index = index, count = count).shape
 
 @Composable
 fun <T> CmSegmentedColumn(
     items: List<T>,
     modifier: Modifier = Modifier,
-    itemContent: @Composable (item: T, shape: Shape) -> Unit
+    itemContent: @Composable (item: T, shapes: ListItemShapes) -> Unit
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(CmSegmentedGap),
         modifier = modifier
     ) {
         items.forEachIndexed { index, item ->
-            itemContent(item, cmSegmentShape(index = index, count = items.size))
+            itemContent(item, cmSegmentedShape(index = index, count = items.size))
         }
     }
 }
 
 @Composable
 fun CmSegmentedColumn(items: List<@Composable (shape: Shape) -> Unit>, modifier: Modifier = Modifier) =
-    CmSegmentedColumn(items = items, modifier = modifier) { render, shape ->
-        render(shape)
+    CmSegmentedColumn(items = items, modifier = modifier) { render, shapes ->
+        render(shapes.shape)
     }
 
 /* A row that opens another page */
@@ -46,7 +49,7 @@ fun CmSegmentedColumn(items: List<@Composable (shape: Shape) -> Unit>, modifier:
 fun CmNavRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    shape: Shape = RectangleShape,
+    shapes: ListItemShapes = ListItemDefaults.shapes(),
     enabled: Boolean = true,
     leadingContent: (@Composable () -> Unit)? = null,
     supportingContent: (@Composable () -> Unit)? = null,
@@ -57,9 +60,10 @@ fun CmNavRow(
     val spacing = LocalSpacing.current
     SegmentedListItem(
         onClick = onClick,
-        shapes = ListItemDefaults.shapes(shape = shape),
+        shapes = shapes,
         colors = ListItemDefaults.segmentedColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         ),
         verticalAlignment = Alignment.CenterVertically,
         enabled = enabled,
