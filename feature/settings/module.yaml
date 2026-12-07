@@ -4,6 +4,7 @@ product:
 
 dependencies:
   - //core/design-system
+  - //core/domain: exported
   - //core/presentation: exported
   - //core/resources
   - //core/ui: exported
