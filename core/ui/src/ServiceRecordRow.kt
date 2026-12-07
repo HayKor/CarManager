@@ -18,17 +18,20 @@ import org.jetbrains.compose.resources.stringResource
 import ru.haykor.carmanager.Res
 import ru.haykor.carmanager.build
 import ru.haykor.carmanager.core.designsystem.CmNavRow
+import ru.haykor.carmanager.core.domain.model.Currency
+import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.domain.model.ServiceRecordDetails
-import ru.haykor.carmanager.mileage_km
 
 @Composable
 fun ServiceRecordRow(
     record: ServiceRecordDetails,
+    currency: Currency,
+    distanceUnit: DistanceUnit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     shapes: ListItemShapes = ListItemDefaults.shapes()
 ) {
-    val mileage = stringResource(Res.string.mileage_km, formatNumber(record.record.atMileage))
+    val mileage = stringResource(distanceUnit.mileageRes(), formatNumber(record.record.atMileage))
     val date = formatDate(record.record.date)
     val note = record.record.note?.takeIf { it.isNotBlank() }
 
@@ -44,7 +47,7 @@ fun ServiceRecordRow(
             }
         },
         trailingContent = record.record.price?.let { price ->
-            { Text(formatNumber(price), style = MaterialTheme.typography.titleSmall, maxLines = 1) }
+            { Text(formatPrice(price, currency), style = MaterialTheme.typography.titleSmall, maxLines = 1) }
         }
     ) {
         Text(record.category.name, maxLines = 1, overflow = TextOverflow.Ellipsis)

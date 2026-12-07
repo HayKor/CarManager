@@ -26,18 +26,19 @@ import ru.haykor.carmanager.core.designsystem.LocalSpacing
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.PlateCountry
 import ru.haykor.carmanager.core.domain.model.Car
+import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.domain.model.ReminderLevel
 import ru.haykor.carmanager.core.ui.theme.AppTheme
 import ru.haykor.carmanager.core.ui.theme.reminderLevelColors
 import ru.haykor.carmanager.directions_car
 import ru.haykor.carmanager.garage_reminder_overdue
 import ru.haykor.carmanager.garage_reminder_soon
-import ru.haykor.carmanager.mileage_km
 import ru.haykor.carmanager.reminder_warning
 
 @Composable
 fun CarCard(
     car: Car,
+    distanceUnit: DistanceUnit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     shapes: ListItemShapes = ListItemDefaults.shapes(),
@@ -51,7 +52,7 @@ fun CarCard(
         leadingContent = { CarAvatar(reminderLevel) },
         supportingContent = {
             Column {
-                Text(stringResource(Res.string.mileage_km, formatNumber(car.mileage)))
+                Text(stringResource(distanceUnit.mileageRes(), formatNumber(car.mileage)))
                 car.plate?.let {
                     Spacer(Modifier.height(spacing.xs))
                     LicensePlate(plate = it)
@@ -130,6 +131,7 @@ private val previewCar = Car(
 private fun CarCardPreview() = AppTheme {
     CarCard(
         car = previewCar,
+        distanceUnit = DistanceUnit.DEFAULT,
         onClick = {}
     )
 }
