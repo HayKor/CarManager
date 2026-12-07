@@ -6,6 +6,7 @@ import com.arkivanov.decompose.value.Value
 import kotlinx.coroutines.flow.Flow
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.error.ReminderRuleError
+import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.domain.model.ReminderRule
 import ru.haykor.carmanager.core.domain.model.ServiceCategory
 
@@ -13,7 +14,8 @@ import ru.haykor.carmanager.core.domain.model.ServiceCategory
 data class RemindersSettingsState(
     val isLoading: Boolean = true,
     val rows: List<CategoryRuleRow> = emptyList(),
-    val editor: ReminderRuleEditorState? = null
+    val editor: ReminderRuleEditorState? = null,
+    val distanceUnit: DistanceUnit = DistanceUnit.DEFAULT
 )
 
 @Stable
@@ -68,6 +70,7 @@ sealed interface RemindersSettingsMutation {
     data class SaveStarted(val rule: ReminderRule) : RemindersSettingsMutation
     data class SaveSucceeded(val categoryId: ServiceCategoryId) : RemindersSettingsMutation
     data class SaveFailed(val categoryId: ServiceCategoryId, val error: ReminderRuleError) : RemindersSettingsMutation
+    data class DistanceUnitChanged(val unit: DistanceUnit) : RemindersSettingsMutation
 }
 
 object RemindersSettingsReducer {
@@ -127,6 +130,10 @@ object RemindersSettingsReducer {
                         it.copy(isSaving = false, error = mutation.error)
                     }
                 )
+            }
+
+            is RemindersSettingsMutation.DistanceUnitChanged -> {
+                state.copy(distanceUnit = mutation.unit)
             }
         }
 

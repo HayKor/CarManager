@@ -15,10 +15,11 @@ import ru.haykor.carmanager.Res
 import ru.haykor.carmanager.cancel
 import ru.haykor.carmanager.core.designsystem.FormTextField
 import ru.haykor.carmanager.core.designsystem.LocalSpacing
-import ru.haykor.carmanager.reminder_editor_km
+import ru.haykor.carmanager.core.domain.model.DistanceUnit
+import ru.haykor.carmanager.core.ui.reminderEditorLabelRes
+import ru.haykor.carmanager.core.ui.unitRes
 import ru.haykor.carmanager.reminder_editor_months
 import ru.haykor.carmanager.save
-import ru.haykor.carmanager.unit_km
 import ru.haykor.carmanager.unit_months
 
 /**
@@ -30,6 +31,7 @@ fun ReminderRuleDialog(
     title: String,
     intervalKm: String,
     intervalMonths: String,
+    distanceUnit: DistanceUnit,
     error: String?,
     isSaving: Boolean,
     onIntervalKmChange: (String) -> Unit,
@@ -52,9 +54,9 @@ fun ReminderRuleDialog(
                     value = intervalKm,
                     onValueChange = onIntervalKmChange,
                     onFocusLost = {},
-                    label = stringResource(Res.string.reminder_editor_km),
+                    label = stringResource(distanceUnit.reminderEditorLabelRes()),
                     error = error,
-                    suffix = stringResource(Res.string.unit_km),
+                    suffix = stringResource(distanceUnit.unitRes()),
                     enabled = !isSaving && fieldsEnabled,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()

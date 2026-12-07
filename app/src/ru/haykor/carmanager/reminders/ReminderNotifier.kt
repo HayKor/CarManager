@@ -7,18 +7,27 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.getString
 import ru.haykor.carmanager.*
 import ru.haykor.carmanager.core.domain.CarId
+import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.domain.model.ReminderLevel
 import ru.haykor.carmanager.core.domain.model.ReminderNotification
 import ru.haykor.carmanager.core.domain.model.ReminderNotificationItem
+import ru.haykor.carmanager.core.domain.repository.UserPreferencesRepository
 import ru.haykor.carmanager.core.ui.formatNumber
+import ru.haykor.carmanager.core.ui.reminderLeftRes
+import ru.haykor.carmanager.core.ui.reminderOverdueRes
 import ru.haykor.carmanager.core.ui.title
 import kotlin.math.absoluteValue
 
 @Inject
-class ReminderNotifier(private val context: Context, private val channel: ReminderChannel) {
+class ReminderNotifier(
+    private val context: Context,
+    private val channel: ReminderChannel,
+    private val userPreferencesRepository: UserPreferencesRepository
+) {
 
     private val manager = NotificationManagerCompat.from(context)
 
@@ -57,9 +66,10 @@ class ReminderNotifier(private val context: Context, private val channel: Remind
     }
 
     private suspend fun body(notification: ReminderNotification): String {
+        val distanceUnit = userPreferencesRepository.observeDistanceUnit().first()
         val items = notification.items
         val lines = items.take(MAX_ITEMS).map { item ->
-            getString(Res.string.reminders_notification_item, item.categoryName, itemDescription(item))
+            getString(Res.string.reminders_notification_item, item.categoryName, itemDescription(item, distanceUnit))
         }.toMutableList()
         val hidden = items.size - MAX_ITEMS
         if (hidden > 0) {
@@ -68,7 +78,7 @@ class ReminderNotifier(private val context: Context, private val channel: Remind
         return lines.joinToString(ITEM_SEPARATOR)
     }
 
-    private suspend fun itemDescription(item: ReminderNotificationItem): String {
+    private suspend fun itemDescription(item: ReminderNotificationItem, distanceUnit: DistanceUnit): String {
         val parts = mutableListOf(
             getString(
                 if (item.level == ReminderLevel.OVERDUE) {
@@ -80,7 +90,7 @@ class ReminderNotifier(private val context: Context, private val channel: Remind
         )
         item.remainingKm?.let { remaining ->
             parts += getString(
-                if (remaining < 0) Res.string.reminders_km_overdue else Res.string.reminders_km_left,
+                if (remaining < 0) distanceUnit.reminderOverdueRes() else distanceUnit.reminderLeftRes(),
                 formatNumber(remaining.absoluteValue)
             )
         }
