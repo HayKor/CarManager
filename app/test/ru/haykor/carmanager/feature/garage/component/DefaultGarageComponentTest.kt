@@ -18,10 +18,12 @@ import ru.haykor.carmanager.core.domain.fixtures.FakeCarRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeReminderRuleRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeServiceCategoryRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeServiceRecordRepository
+import ru.haykor.carmanager.core.domain.fixtures.FakeUserPreferencesRepository
 import ru.haykor.carmanager.core.domain.fixtures.aCar
 import ru.haykor.carmanager.core.domain.fixtures.aCategory
 import ru.haykor.carmanager.core.domain.fixtures.aRecord
 import ru.haykor.carmanager.core.domain.fixtures.clock
+import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.domain.model.ReminderLevel
 import ru.haykor.carmanager.core.domain.model.ReminderRule
 import ru.haykor.carmanager.core.domain.usecase.ObserveGarageReminderLevelsUseCase
@@ -42,6 +44,7 @@ class DefaultGarageComponentTest {
     private val rules = FakeReminderRuleRepository(
         listOf(ReminderRule(oil.id, null, intervalKm = 10_000, intervalMonths = null, enabled = true))
     )
+    private val preferencesRepository = FakeUserPreferencesRepository()
 
     @Before
     fun setUp() {
@@ -143,6 +146,15 @@ class DefaultGarageComponentTest {
         assertEquals(listOf(car.id), openedIds)
     }
 
+    @Test
+    fun `distance unit updates reactively from preferences`() = runTest(dispatcher) {
+        val component = createComponent()
+        assertEquals(DistanceUnit.KILOMETERS, component.state.value.distanceUnit)
+
+        preferencesRepository.emitDistanceUnit(DistanceUnit.MILES)
+        assertEquals(DistanceUnit.MILES, component.state.value.distanceUnit)
+    }
+
     private fun createComponent(onOpenCar: (CarId) -> Unit = {}, onAddCar: () -> Unit = {}) = DefaultGarageComponent(
         componentContext = DefaultComponentContext(LifecycleRegistry()),
         observeReminderLevels = ObserveGarageReminderLevelsUseCase(
@@ -153,6 +165,7 @@ class DefaultGarageComponentTest {
             clock
         ),
         searchCars = SearchCarsUseCase(repository),
+        userPreferencesRepository = preferencesRepository,
         onOpenCar = onOpenCar,
         onAddCar = onAddCar
     )

@@ -2,6 +2,7 @@ package ru.haykor.carmanager.feature.garage.component
 
 import org.junit.Test
 import ru.haykor.carmanager.core.domain.fixtures.aCar
+import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
@@ -50,5 +51,12 @@ class GarageReducerTest {
 
         assertEquals("Nissan", reduced.query)
         assertIs<GarageState.Content.Cars>(reduced.content)
+    }
+
+    @Test
+    fun `distance unit changed updates distanceUnit`() {
+        val state = GarageReducer.reduce(GarageState(), GarageMutation.DistanceUnitChanged(DistanceUnit.MILES))
+
+        assertEquals(DistanceUnit.MILES, state.distanceUnit)
     }
 }
