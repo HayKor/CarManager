@@ -13,6 +13,7 @@ dependencies:
   - //core/result: exported
   # libs
   - $libs.kotlinx.coroutines.core: exported
+  - $libs.androidx.datastore.preferences.core
   - $libs.androidx.room.runtime: exported
   - $libs.androidx.sqlite.bundled
   - $libs.filekit.core

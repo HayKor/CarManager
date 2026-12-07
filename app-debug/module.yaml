@@ -8,6 +8,7 @@ test-dependencies:
   - $libs.junit
   - $kotlin.test
   - $libs.kotlinx.coroutines.test
+  - $libs.androidx.datastore.preferences.core
   - $libs.androidx.room.runtime
   # JVM flavor: carries the host native library for BundledSQLiteDriver (see BundledSqliteNative)
   - $libs.androidx.sqlite.bundled.jvm
