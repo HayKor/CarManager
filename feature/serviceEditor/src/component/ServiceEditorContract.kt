@@ -43,7 +43,9 @@ sealed interface ServiceEditorState {
         val mileageConflict: MileageConflict? = null,
         val isExitDialogVisible: Boolean = false,
         val rules: List<ReminderRule> = emptyList(),
-        val nextDue: NextDueState = NextDueState(rule = null)
+        val nextDue: NextDueState = NextDueState(rule = null),
+        val currency: Currency = Currency.DEFAULT,
+        val distanceUnit: DistanceUnit = DistanceUnit.DEFAULT
     ) : ServiceEditorState {
 
         val isDirty: Boolean
@@ -96,8 +98,13 @@ sealed interface ServiceEditorMutation {
         val input: ServiceRecordFormInput,
         val car: Car,
         val categories: List<ServiceCategory>,
-        val rules: List<ReminderRule> = emptyList()
+        val rules: List<ReminderRule> = emptyList(),
+        val currency: Currency = Currency.DEFAULT,
+        val distanceUnit: DistanceUnit = DistanceUnit.DEFAULT
     ) : ServiceEditorMutation
+
+    data class CurrencyChanged(val currency: Currency) : ServiceEditorMutation
+    data class DistanceUnitChanged(val unit: DistanceUnit) : ServiceEditorMutation
 
     data class FieldChanged(val field: RecordField, val value: String) : ServiceEditorMutation
     data class FieldBlurred(val field: RecordField) : ServiceEditorMutation
@@ -132,8 +139,18 @@ object ServiceEditorReducer {
                 car = mutation.car,
                 categories = mutation.categories,
                 rules = mutation.rules,
-                nextDue = mutation.input.resolveNextDue(mutation.rules)
+                nextDue = mutation.input.resolveNextDue(mutation.rules),
+                currency = mutation.currency,
+                distanceUnit = mutation.distanceUnit
             )
+        }
+
+        is ServiceEditorMutation.CurrencyChanged -> {
+            (state as? Form)?.copy(currency = mutation.currency) ?: state
+        }
+
+        is ServiceEditorMutation.DistanceUnitChanged -> {
+            (state as? Form)?.copy(distanceUnit = mutation.unit) ?: state
         }
 
         is ServiceEditorMutation.FieldChanged -> {

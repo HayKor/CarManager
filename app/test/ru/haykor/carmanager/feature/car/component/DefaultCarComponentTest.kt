@@ -31,10 +31,13 @@ import ru.haykor.carmanager.core.domain.fixtures.FakeReminderRuleRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeReminderScheduler
 import ru.haykor.carmanager.core.domain.fixtures.FakeServiceCategoryRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeServiceRecordRepository
+import ru.haykor.carmanager.core.domain.fixtures.FakeUserPreferencesRepository
 import ru.haykor.carmanager.core.domain.fixtures.aCar
 import ru.haykor.carmanager.core.domain.fixtures.aCategory
 import ru.haykor.carmanager.core.domain.fixtures.aRecord
 import ru.haykor.carmanager.core.domain.fixtures.clock
+import ru.haykor.carmanager.core.domain.model.Currency
+import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.domain.model.ReminderLevel
 import ru.haykor.carmanager.core.domain.model.ReminderPlan
 import ru.haykor.carmanager.core.domain.model.ReminderRule
@@ -62,6 +65,7 @@ class DefaultCarComponentTest {
     private val deleteCar = DeleteCarUseCase(carRepository)
     private val scheduler = FakeReminderScheduler()
     private val reminderRepository = FakeReminderRepository()
+    private val preferencesRepository = FakeUserPreferencesRepository()
     private var clockOffsetMillis = 0L
     private val componentClock = object : Clock {
         override fun now() = clock.now() + (dispatcher.scheduler.currentTime + clockOffsetMillis).milliseconds
@@ -412,6 +416,24 @@ class DefaultCarComponentTest {
         assertEquals(1, calls)
     }
 
+    @Test
+    fun `currency updates reactively from preferences`() = runTest(dispatcher) {
+        val component = createComponent()
+        assertEquals(Currency.RUB, component.state.value.currency)
+
+        preferencesRepository.emit(Currency.USD)
+        assertEquals(Currency.USD, component.state.value.currency)
+    }
+
+    @Test
+    fun `distance unit updates reactively from preferences`() = runTest(dispatcher) {
+        val component = createComponent()
+        assertEquals(DistanceUnit.KILOMETERS, component.state.value.distanceUnit)
+
+        preferencesRepository.emitDistanceUnit(DistanceUnit.MILES)
+        assertEquals(DistanceUnit.MILES, component.state.value.distanceUnit)
+    }
+
     private fun reminderLevel(component: CarComponent): ReminderLevel =
         assertIs<RemindersSection.Loaded>(component.state.value.remindersSection).items.single().level
 
@@ -434,6 +456,7 @@ class DefaultCarComponentTest {
         scheduler = scheduler,
         reminderRepository = repository,
         reminderSnoozer = snoozer,
+        userPreferencesRepository = preferencesRepository,
         clock = componentClock,
         id = defaultCar.id,
         onBack = { closeCount++ },

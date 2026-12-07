@@ -4,6 +4,8 @@ import androidx.compose.runtime.Immutable
 import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.error.DataError
 import ru.haykor.carmanager.core.domain.model.Car
+import ru.haykor.carmanager.core.domain.model.Currency
+import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.domain.model.ReminderStatus
 import ru.haykor.carmanager.core.domain.model.ServiceRecordDetails
 
@@ -16,7 +18,9 @@ data class CarState(
     val isShowDialog: Boolean = false,
     val isDeleting: Boolean = false,
     val snoozedUntil: Long? = null,
-    val isSnoozing: Boolean = false
+    val isSnoozing: Boolean = false,
+    val currency: Currency = Currency.DEFAULT,
+    val distanceUnit: DistanceUnit = DistanceUnit.DEFAULT
 )
 
 sealed interface CarSection {
@@ -81,6 +85,8 @@ sealed interface CarMutation {
 
     data class SetShowDialog(val value: Boolean) : CarMutation
     data class SetIsDeleting(val value: Boolean) : CarMutation
+    data class CurrencyChanged(val currency: Currency) : CarMutation
+    data class DistanceUnitChanged(val unit: DistanceUnit) : CarMutation
 }
 
 object CarReducer {
@@ -132,5 +138,9 @@ object CarReducer {
         is CarMutation.SetShowDialog -> {
             state.copy(isShowDialog = mutation.value)
         }
+
+        is CarMutation.CurrencyChanged -> state.copy(currency = mutation.currency)
+
+        is CarMutation.DistanceUnitChanged -> state.copy(distanceUnit = mutation.unit)
     }
 }

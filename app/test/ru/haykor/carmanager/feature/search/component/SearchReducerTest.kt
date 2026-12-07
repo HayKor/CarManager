@@ -6,6 +6,8 @@ import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.fixtures.aCar
 import ru.haykor.carmanager.core.domain.fixtures.aCategory
 import ru.haykor.carmanager.core.domain.model.CarSearchResult
+import ru.haykor.carmanager.core.domain.model.Currency
+import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.domain.model.SearchFilters
 import ru.haykor.carmanager.feature.search.component.SearchState.Content
 import kotlin.test.assertEquals
@@ -117,5 +119,19 @@ class SearchReducerTest {
 
         assertEquals(listOf(car), state.cars)
         assertEquals(listOf(category), state.categories)
+    }
+
+    @Test
+    fun `currency changed updates currency`() {
+        val state = SearchReducer.reduce(SearchState(), SearchMutation.CurrencyChanged(Currency.USD))
+
+        assertEquals(Currency.USD, state.currency)
+    }
+
+    @Test
+    fun `distance unit changed updates distanceUnit`() {
+        val state = SearchReducer.reduce(SearchState(), SearchMutation.DistanceUnitChanged(DistanceUnit.MILES))
+
+        assertEquals(DistanceUnit.MILES, state.distanceUnit)
     }
 }
