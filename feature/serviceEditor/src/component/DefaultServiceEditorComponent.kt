@@ -11,16 +11,12 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import ru.haykor.carmanager.core.domain.model.EditorMode
 import ru.haykor.carmanager.core.domain.repository.PhotoRepository
 import ru.haykor.carmanager.core.domain.repository.ReminderScheduler
 import ru.haykor.carmanager.core.domain.repository.ServiceRecordRepository
-import ru.haykor.carmanager.core.domain.repository.UserPreferencesRepository
 import ru.haykor.carmanager.core.domain.usecase.GetInitialServiceEditorDataUseCase
 import ru.haykor.carmanager.core.domain.usecase.MileageResolution
 import ru.haykor.carmanager.core.domain.usecase.SaveRecordError
@@ -37,7 +33,6 @@ class DefaultServiceEditorComponent(
     private val recordRepo: ServiceRecordRepository,
     private val photoRepo: PhotoRepository,
     private val scheduler: ReminderScheduler,
-    private val userPreferencesRepository: UserPreferencesRepository,
     private val onBack: () -> Unit,
     private val onOpenImage: (photoPath: String) -> Unit
 ) : ServiceEditorComponent,
@@ -146,8 +141,6 @@ class DefaultServiceEditorComponent(
 
     init {
         loadInitialForm()
-        observeCurrency()
-        observeDistanceUnit()
         backHandler.register(backCallback)
         lifecycle.doOnDestroy { backHandler.unregister(backCallback) }
     }
@@ -233,33 +226,17 @@ class DefaultServiceEditorComponent(
                 null -> reduce(SetNotFound)
 
                 else -> {
-                    val currency = userPreferencesRepository.observeCurrency().first()
-                    val distanceUnit = userPreferencesRepository.observeDistanceUnit().first()
                     reduce(
                         InitialFormLoaded(
                             input = result.input,
                             car = result.car,
                             categories = result.categories,
-                            rules = result.rules,
-                            currency = currency,
-                            distanceUnit = distanceUnit
+                            rules = result.rules
                         )
                     )
                 }
             }
         }
-    }
-
-    private fun observeCurrency() {
-        userPreferencesRepository.observeCurrency()
-            .onEach { currency -> reduce(CurrencyChanged(currency)) }
-            .launchIn(scope)
-    }
-
-    private fun observeDistanceUnit() {
-        userPreferencesRepository.observeDistanceUnit()
-            .onEach { unit -> reduce(DistanceUnitChanged(unit)) }
-            .launchIn(scope)
     }
 
     private fun trySaveRecord(resolution: MileageResolution = MileageResolution.ASK) {
@@ -381,8 +358,7 @@ class DefaultServiceEditorComponentFactory(
     private val saveServiceRecord: SaveServiceRecordUseCase,
     private val recordRepo: ServiceRecordRepository,
     private val photoRepo: PhotoRepository,
-    private val scheduler: ReminderScheduler,
-    private val userPreferencesRepository: UserPreferencesRepository
+    private val scheduler: ReminderScheduler
 ) : ServiceEditorComponent.Factory {
 
     override fun create(
@@ -398,7 +374,6 @@ class DefaultServiceEditorComponentFactory(
         recordRepo = recordRepo,
         photoRepo = photoRepo,
         scheduler = scheduler,
-        userPreferencesRepository = userPreferencesRepository,
         onBack = onBack,
         onOpenImage = onOpenImage
     )

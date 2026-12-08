@@ -19,13 +19,11 @@ import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.error.DataError
 import ru.haykor.carmanager.core.domain.fixtures.FakeCarRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeReminderScheduler
-import ru.haykor.carmanager.core.domain.fixtures.FakeUserPreferencesRepository
 import ru.haykor.carmanager.core.domain.fixtures.aCar
 import ru.haykor.carmanager.core.domain.fixtures.allRequiredErrors
 import ru.haykor.carmanager.core.domain.fixtures.carParser
 import ru.haykor.carmanager.core.domain.mapper.toFormInput
 import ru.haykor.carmanager.core.domain.model.CarField
-import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -38,7 +36,6 @@ class DefaultCarEditorComponentTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val carRepository = FakeCarRepository(listOf(defaultCar))
     private val scheduler = FakeReminderScheduler()
-    private val preferencesRepository = FakeUserPreferencesRepository()
     private var closeCount: Int = 0
 
     @Before
@@ -326,21 +323,6 @@ class DefaultCarEditorComponentTest {
         assertEquals(1, closeCount)
     }
 
-    @Test
-    fun `loads initial distance unit and observes live updates`() = runTest(dispatcher) {
-        preferencesRepository.emitDistanceUnit(DistanceUnit.MILES)
-        val component = createComponent(id = null)
-
-        val initial = component.state.value
-        assertIs<CarEditorState.Form>(initial)
-        assertEquals(DistanceUnit.MILES, initial.distanceUnit)
-
-        preferencesRepository.emitDistanceUnit(DistanceUnit.KILOMETERS)
-        val updated = component.state.value
-        assertIs<CarEditorState.Form>(updated)
-        assertEquals(DistanceUnit.KILOMETERS, updated.distanceUnit)
-    }
-
     private fun fillForm(component: CarEditorComponent) {
         component.run {
             accept(CarEditorIntent.FieldChanged(CarField.BRAND, "Nissan"))
@@ -360,7 +342,6 @@ class DefaultCarEditorComponentTest {
         carRepository = carRepository,
         parser = carParser,
         scheduler = scheduler,
-        userPreferencesRepository = preferencesRepository,
         onBack = { closeCount++ }
     )
 

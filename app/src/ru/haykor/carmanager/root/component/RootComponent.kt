@@ -5,6 +5,7 @@ import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.backhandler.BackHandlerOwner
 import ru.haykor.carmanager.core.domain.CarId
+import ru.haykor.carmanager.core.domain.model.FormatSettings
 import ru.haykor.carmanager.feature.car.component.CarComponent
 import ru.haykor.carmanager.feature.carEditor.component.CarEditorComponent
 import ru.haykor.carmanager.feature.categories.component.CategoriesComponent
@@ -16,6 +17,7 @@ import ru.haykor.carmanager.photoviewer.component.PhotoViewerComponent
 
 interface RootComponent : BackHandlerOwner {
     val childStack: Value<ChildStack<*, Child>>
+    val formatSettings: Value<FormatSettings>
 
     fun onBack()
 

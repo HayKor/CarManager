@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
@@ -13,9 +14,11 @@ import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.arkivanov.decompose.extensions.compose.experimental.stack.ChildStack
 import com.arkivanov.decompose.extensions.compose.experimental.stack.animation.*
 import com.arkivanov.decompose.extensions.compose.stack.animation.predictiveback.androidPredictiveBackAnimatableV2
+import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import io.github.vinceglb.filekit.coil.addPlatformFileSupport
 import ru.haykor.carmanager.core.domain.model.EditorMode
 import ru.haykor.carmanager.core.ui.LocalAnimatedVisibilityScope
+import ru.haykor.carmanager.core.ui.LocalFormatSettings
 import ru.haykor.carmanager.core.ui.LocalSharedTransitionScope
 import ru.haykor.carmanager.core.ui.ScreenTransition
 import ru.haykor.carmanager.feature.car.ui.CarScreen
@@ -31,6 +34,8 @@ import ru.haykor.carmanager.root.component.RootComponent
 @OptIn(ExperimentalDecomposeApi::class)
 @Composable
 fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
+    val formatSettings by component.formatSettings.subscribeAsState()
+
     setSingletonImageLoaderFactory { context ->
         ImageLoader.Builder(context)
             .components { addPlatformFileSupport() }
@@ -38,7 +43,10 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
     }
 
     SharedTransitionLayout {
-        CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+        CompositionLocalProvider(
+            LocalSharedTransitionScope provides this,
+            LocalFormatSettings provides formatSettings
+        ) {
             Surface(
                 modifier = modifier
             ) {

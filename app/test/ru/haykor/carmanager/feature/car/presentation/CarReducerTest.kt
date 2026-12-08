@@ -2,8 +2,6 @@ package ru.haykor.carmanager.feature.car.presentation
 
 import org.junit.Test
 import ru.haykor.carmanager.core.domain.fixtures.aCar
-import ru.haykor.carmanager.core.domain.model.Currency
-import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.feature.car.component.CarMutation
 import ru.haykor.carmanager.feature.car.component.CarReducer
 import ru.haykor.carmanager.feature.car.component.CarSection
@@ -73,19 +71,5 @@ class CarReducerTest {
 
         val notDeletingState = CarReducer.reduce(deletingState, CarMutation.SetIsDeleting(false))
         assertFalse(notDeletingState.isDeleting)
-    }
-
-    @Test
-    fun `currency changed updates currency`() {
-        val state = CarReducer.reduce(CarState(), CarMutation.CurrencyChanged(Currency.EUR))
-
-        assertEquals(Currency.EUR, state.currency)
-    }
-
-    @Test
-    fun `distance unit changed updates distanceUnit`() {
-        val state = CarReducer.reduce(CarState(), CarMutation.DistanceUnitChanged(DistanceUnit.MILES))
-
-        assertEquals(DistanceUnit.MILES, state.distanceUnit)
     }
 }

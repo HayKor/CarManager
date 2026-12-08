@@ -29,7 +29,6 @@ import ru.haykor.carmanager.core.domain.model.ReminderRule
 import ru.haykor.carmanager.core.domain.repository.ReminderRuleRepository
 import ru.haykor.carmanager.core.domain.repository.ReminderScheduler
 import ru.haykor.carmanager.core.domain.repository.ServiceCategoryRepository
-import ru.haykor.carmanager.core.domain.repository.UserPreferencesRepository
 import ru.haykor.carmanager.core.domain.usecase.ReminderRuleTarget
 import ru.haykor.carmanager.core.domain.usecase.SaveReminderRuleUseCase
 import ru.haykor.carmanager.core.presentation.component.createComponentScope
@@ -42,7 +41,6 @@ private class DefaultRemindersSettingsComponent(
     private val categoryWrites: CategoryRuleWrites,
     private val ruleRepository: ReminderRuleRepository,
     private val categoryRepository: ServiceCategoryRepository,
-    private val userPreferencesRepository: UserPreferencesRepository,
     private val scheduler: ReminderScheduler,
     private val onBack: () -> Unit
 ) : RemindersSettingsComponent,
@@ -59,9 +57,6 @@ private class DefaultRemindersSettingsComponent(
     init {
         lifecycle.doOnDestroy { _events.cancel() }
         observeRows()
-        userPreferencesRepository.observeDistanceUnit()
-            .onEach { reduce(RemindersSettingsMutation.DistanceUnitChanged(it)) }
-            .launchIn(scope)
     }
 
     override fun accept(intent: RemindersSettingsIntent) {
@@ -227,7 +222,6 @@ class DefaultRemindersSettingsComponentFactory(
     saveRule: SaveReminderRuleUseCase,
     private val ruleRepository: ReminderRuleRepository,
     private val categoryRepository: ServiceCategoryRepository,
-    private val userPreferencesRepository: UserPreferencesRepository,
     private val scheduler: ReminderScheduler
 ) : RemindersSettingsComponent.Factory {
 
@@ -239,7 +233,6 @@ class DefaultRemindersSettingsComponentFactory(
             categoryWrites = categoryWrites,
             ruleRepository = ruleRepository,
             categoryRepository = categoryRepository,
-            userPreferencesRepository = userPreferencesRepository,
             scheduler = scheduler,
             onBack = onBack
         )

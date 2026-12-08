@@ -43,8 +43,6 @@ import ru.haykor.carmanager.core.domain.PlateCountry
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.model.Car
-import ru.haykor.carmanager.core.domain.model.Currency
-import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.domain.model.ReminderLevel
 import ru.haykor.carmanager.core.domain.model.ReminderRule
 import ru.haykor.carmanager.core.domain.model.ReminderStatus
@@ -211,7 +209,6 @@ private fun CarDetails(car: Car, state: CarState, onIntent: (CarIntent) -> Unit,
     )
     MileageEditDialog(
         dialog = state.mileageDialog,
-        distanceUnit = state.distanceUnit,
         onValueChange = { onIntent(CarIntent.MileageChanged(it)) },
         onSave = { onIntent(CarIntent.MileageSaveClicked) },
         onDismiss = { onIntent(CarIntent.MileageDialogDismissed) }
@@ -225,7 +222,6 @@ private fun CarDetails(car: Car, state: CarState, onIntent: (CarIntent) -> Unit,
                 add { shape ->
                     CarSummaryCard(
                         car = car,
-                        distanceUnit = state.distanceUnit,
                         shape = shape,
                         onEditMileage = { onIntent(CarIntent.UpdateMileageClicked) }
                     )
@@ -249,8 +245,6 @@ private fun CarDetails(car: Car, state: CarState, onIntent: (CarIntent) -> Unit,
 
         recordsDetails(
             recordsSection = state.recordsSection,
-            currency = state.currency,
-            distanceUnit = state.distanceUnit,
             onRecordClick = { onIntent(CarIntent.RecordClicked(it)) }
         )
     }
@@ -278,7 +272,6 @@ private fun LazyListScope.remindersDetails(state: CarState, onIntent: (CarIntent
     itemsIndexed(loaded.items, key = { _, status -> status.category.id.value }) { index, status ->
         ReminderRow(
             status = status,
-            distanceUnit = state.distanceUnit,
             shape = cmSegmentShape(index, loaded.items.size),
             modifier = Modifier.padding(bottom = CmSegmentedGap)
         )
@@ -310,12 +303,7 @@ private fun LazyListScope.remindersDetails(state: CarState, onIntent: (CarIntent
 }
 
 @Composable
-private fun ReminderRow(
-    status: ReminderStatus,
-    distanceUnit: DistanceUnit,
-    shape: Shape,
-    modifier: Modifier = Modifier
-) {
+private fun ReminderRow(status: ReminderStatus, shape: Shape, modifier: Modifier = Modifier) {
     Surface(
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -330,7 +318,7 @@ private fun ReminderRow(
             Column(Modifier.weight(1f)) {
                 Text(status.category.name, style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    text = reminderSummary(status, distanceUnit),
+                    text = reminderSummary(status),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -366,7 +354,8 @@ private fun ReminderStatusChip(level: ReminderLevel) {
 }
 
 @Composable
-private fun reminderSummary(status: ReminderStatus, distanceUnit: DistanceUnit): String {
+private fun reminderSummary(status: ReminderStatus): String {
+    val distanceUnit = LocalFormatSettings.current.distanceUnit
     val parts = buildList {
         status.remainingKm?.let { remaining ->
             add(
@@ -400,12 +389,7 @@ private fun reminderLevelLabel(level: ReminderLevel): String = stringResource(
     }
 )
 
-fun LazyListScope.recordsDetails(
-    recordsSection: RecordsSection,
-    currency: Currency,
-    distanceUnit: DistanceUnit,
-    onRecordClick: (ServiceRecordId) -> Unit
-) {
+fun LazyListScope.recordsDetails(recordsSection: RecordsSection, onRecordClick: (ServiceRecordId) -> Unit) {
     item(key = "history_header") { CmSectionHeader(stringResource(Res.string.car_section_service_history)) }
 
     when (recordsSection) {
@@ -416,8 +400,6 @@ fun LazyListScope.recordsDetails(
                 itemsIndexed(recordsSection.records, key = { _, record -> record.record.id.value }) { index, record ->
                     ServiceRecordRow(
                         record = record,
-                        currency = currency,
-                        distanceUnit = distanceUnit,
                         shapes = cmSegmentedShape(index, recordsSection.records.size),
                         onClick = { onRecordClick(record.record.id) },
                         modifier = Modifier
@@ -465,11 +447,11 @@ private fun DeleteDialog(isShow: Boolean, onDismiss: () -> Unit, onConfirm: () -
 @Composable
 private fun MileageEditDialog(
     dialog: MileageDialog,
-    distanceUnit: DistanceUnit,
     onValueChange: (String) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val distanceUnit = LocalFormatSettings.current.distanceUnit
     when (dialog) {
         MileageDialog.Hidden -> Unit
 
@@ -515,14 +497,9 @@ private val MileageKeyboard = KeyboardOptions(
 )
 
 @Composable
-private fun CarSummaryCard(
-    car: Car,
-    distanceUnit: DistanceUnit,
-    shape: Shape,
-    onEditMileage: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+private fun CarSummaryCard(car: Car, shape: Shape, onEditMileage: () -> Unit, modifier: Modifier = Modifier) {
     val spacing = LocalSpacing.current
+    val distanceUnit = LocalFormatSettings.current.distanceUnit
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         shape = shape,

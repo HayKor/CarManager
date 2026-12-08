@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import ru.haykor.carmanager.core.domain.error.DataError
 import ru.haykor.carmanager.core.domain.model.Currency
 import ru.haykor.carmanager.core.domain.model.DistanceUnit
+import ru.haykor.carmanager.core.domain.model.FormatSettings
+import ru.haykor.carmanager.core.domain.model.UserPreferences
 import ru.haykor.carmanager.core.domain.repository.UserPreferencesRepository
 import ru.haykor.carmanager.core.result.DataResult
 import ru.haykor.carmanager.core.result.EmptyResult
@@ -15,34 +17,44 @@ internal class FakeUserPreferencesRepository(
     var writeError: DataError? = null
 ) : UserPreferencesRepository {
 
-    private val currencyFlow = MutableStateFlow(initialCurrency)
-    private val distanceUnitFlow = MutableStateFlow(initialDistanceUnit)
+    private val preferencesFlow = MutableStateFlow(
+        UserPreferences(
+            formatSettings = FormatSettings(
+                distanceUnit = initialDistanceUnit,
+                currency = initialCurrency
+            )
+        )
+    )
     val savedCurrencies = mutableListOf<Currency>()
     val savedDistanceUnits = mutableListOf<DistanceUnit>()
 
+    override val preferences: Flow<UserPreferences> = preferencesFlow
+
+    fun emit(userPreferences: UserPreferences) {
+        preferencesFlow.value = userPreferences
+    }
+
     fun emit(currency: Currency) {
-        currencyFlow.value = currency
+        val current = preferencesFlow.value
+        preferencesFlow.value = current.copy(formatSettings = current.formatSettings.copy(currency = currency))
     }
 
     fun emitDistanceUnit(unit: DistanceUnit) {
-        distanceUnitFlow.value = unit
+        val current = preferencesFlow.value
+        preferencesFlow.value = current.copy(formatSettings = current.formatSettings.copy(distanceUnit = unit))
     }
-
-    override fun observeCurrency(): Flow<Currency> = currencyFlow
 
     override suspend fun setCurrency(currency: Currency): EmptyResult<DataError> {
         writeError?.let { return DataResult.Failure(it) }
         savedCurrencies += currency
-        currencyFlow.value = currency
+        emit(currency)
         return DataResult.Success(Unit)
     }
-
-    override fun observeDistanceUnit(): Flow<DistanceUnit> = distanceUnitFlow
 
     override suspend fun setDistanceUnit(unit: DistanceUnit): EmptyResult<DataError> {
         writeError?.let { return DataResult.Failure(it) }
         savedDistanceUnits += unit
-        distanceUnitFlow.value = unit
+        emitDistanceUnit(unit)
         return DataResult.Success(Unit)
     }
 }

@@ -7,8 +7,6 @@ import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.error.SearchError
 import ru.haykor.carmanager.core.domain.model.Car
 import ru.haykor.carmanager.core.domain.model.CarSearchResult
-import ru.haykor.carmanager.core.domain.model.Currency
-import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.domain.model.SearchFilters
 import ru.haykor.carmanager.core.domain.model.ServiceCategory
 import ru.haykor.carmanager.feature.search.component.SearchState.Content
@@ -22,8 +20,6 @@ data class SearchState(
     val isFilterSheetVisible: Boolean = false,
     val cars: List<Car> = emptyList(),
     val categories: List<ServiceCategory> = emptyList(),
-    val currency: Currency = Currency.DEFAULT,
-    val distanceUnit: DistanceUnit = DistanceUnit.DEFAULT,
     val content: Content = Content.Loading
 ) {
     val activeFilterCount: Int
@@ -77,8 +73,6 @@ sealed interface SearchMutation {
     data object FiltersDismissed : SearchMutation
     data class OptionsLoaded(val cars: List<Car>, val categories: List<ServiceCategory>) : SearchMutation
     data class FiltersPruned(val validCategoryIds: Set<ServiceCategoryId>) : SearchMutation
-    data class CurrencyChanged(val currency: Currency) : SearchMutation
-    data class DistanceUnitChanged(val unit: DistanceUnit) : SearchMutation
 }
 
 object SearchReducer {
@@ -137,9 +131,5 @@ object SearchReducer {
                 )
             )
         }
-
-        is SearchMutation.CurrencyChanged -> state.copy(currency = mutation.currency)
-
-        is SearchMutation.DistanceUnitChanged -> state.copy(distanceUnit = mutation.unit)
     }
 }

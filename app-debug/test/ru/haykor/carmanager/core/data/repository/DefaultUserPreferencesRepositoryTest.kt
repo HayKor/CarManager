@@ -22,6 +22,8 @@ import org.junit.Before
 import org.junit.Test
 import ru.haykor.carmanager.core.domain.model.Currency
 import ru.haykor.carmanager.core.domain.model.DistanceUnit
+import ru.haykor.carmanager.core.domain.model.FormatSettings
+import ru.haykor.carmanager.core.domain.model.UserPreferences
 import ru.haykor.carmanager.core.result.DataResult
 import java.io.File
 import java.nio.file.Files
@@ -52,23 +54,35 @@ class DefaultUserPreferencesRepositoryTest {
     }
 
     @Test
-    fun `initial currency defaults to RUB`() = runBlocking {
-        assertEquals(Currency.RUB, repository.observeCurrency().first())
+    fun `initial preferences default to KILOMETERS and RUB`() = runBlocking {
+        assertEquals(
+            UserPreferences(FormatSettings(DistanceUnit.KILOMETERS, Currency.RUB)),
+            repository.preferences.first()
+        )
     }
 
     @Test
-    fun `setCurrency persists and emits updated currency`() = runBlocking {
-        val emissions = mutableListOf<Currency>()
+    fun `setCurrency persists and emits updated preferences`() = runBlocking {
+        val emissions = mutableListOf<UserPreferences>()
         val collectJob = launch {
-            repository.observeCurrency().take(2).toList(emissions)
+            repository.preferences.take(2).toList(emissions)
         }
 
         val result = repository.setCurrency(Currency.USD)
         collectJob.join()
 
         assertIs<DataResult.Success<Unit>>(result)
-        assertEquals(listOf(Currency.RUB, Currency.USD), emissions)
-        assertEquals(Currency.USD, repository.observeCurrency().first())
+        assertEquals(
+            listOf(
+                UserPreferences(FormatSettings(DistanceUnit.KILOMETERS, Currency.RUB)),
+                UserPreferences(FormatSettings(DistanceUnit.KILOMETERS, Currency.USD))
+            ),
+            emissions
+        )
+        assertEquals(
+            UserPreferences(FormatSettings(DistanceUnit.KILOMETERS, Currency.USD)),
+            repository.preferences.first()
+        )
     }
 
     @Test
@@ -80,49 +94,59 @@ class DefaultUserPreferencesRepositoryTest {
         dataStore = createDataStore(storeScope)
         repository = DefaultUserPreferencesRepository(dataStore)
 
-        assertEquals(Currency.EUR, repository.observeCurrency().first())
+        assertEquals(Currency.EUR, repository.preferences.first().formatSettings.currency)
     }
 
     @Test
     fun `unknown stored currency falls back to RUB`() = runBlocking {
         dataStore.edit { prefs -> prefs[stringPreferencesKey("currency")] = "UNKNOWN" }
 
-        assertEquals(Currency.RUB, repository.observeCurrency().first())
+        assertEquals(Currency.RUB, repository.preferences.first().formatSettings.currency)
     }
 
     @Test
-    fun `unrelated preference update does not emit duplicate currency`() = runBlocking {
+    fun `unrelated preference update does not emit duplicate preferences`() = runBlocking {
         repository.setCurrency(Currency.UAH)
-        val emissions = mutableListOf<Currency>()
+        val emissions = mutableListOf<UserPreferences>()
         val collectJob = launch {
-            repository.observeCurrency().take(2).toList(emissions)
+            repository.preferences.take(2).toList(emissions)
         }
 
         dataStore.edit { prefs -> prefs[intPreferencesKey("other_pref")] = 42 }
         repository.setCurrency(Currency.USD)
         collectJob.join()
 
-        assertEquals(listOf(Currency.UAH, Currency.USD), emissions)
+        assertEquals(
+            listOf(
+                UserPreferences(FormatSettings(DistanceUnit.KILOMETERS, Currency.UAH)),
+                UserPreferences(FormatSettings(DistanceUnit.KILOMETERS, Currency.USD))
+            ),
+            emissions
+        )
     }
 
     @Test
-    fun `initial distance unit defaults to KILOMETERS`() = runBlocking {
-        assertEquals(DistanceUnit.KILOMETERS, repository.observeDistanceUnit().first())
-    }
-
-    @Test
-    fun `setDistanceUnit persists and emits updated unit`() = runBlocking {
-        val emissions = mutableListOf<DistanceUnit>()
+    fun `setDistanceUnit persists and emits updated preferences`() = runBlocking {
+        val emissions = mutableListOf<UserPreferences>()
         val collectJob = launch {
-            repository.observeDistanceUnit().take(2).toList(emissions)
+            repository.preferences.take(2).toList(emissions)
         }
 
         val result = repository.setDistanceUnit(DistanceUnit.MILES)
         collectJob.join()
 
         assertIs<DataResult.Success<Unit>>(result)
-        assertEquals(listOf(DistanceUnit.KILOMETERS, DistanceUnit.MILES), emissions)
-        assertEquals(DistanceUnit.MILES, repository.observeDistanceUnit().first())
+        assertEquals(
+            listOf(
+                UserPreferences(FormatSettings(DistanceUnit.KILOMETERS, Currency.RUB)),
+                UserPreferences(FormatSettings(DistanceUnit.MILES, Currency.RUB))
+            ),
+            emissions
+        )
+        assertEquals(
+            UserPreferences(FormatSettings(DistanceUnit.MILES, Currency.RUB)),
+            repository.preferences.first()
+        )
     }
 
     @Test
@@ -134,34 +158,35 @@ class DefaultUserPreferencesRepositoryTest {
         dataStore = createDataStore(storeScope)
         repository = DefaultUserPreferencesRepository(dataStore)
 
-        assertEquals(DistanceUnit.MILES, repository.observeDistanceUnit().first())
+        assertEquals(DistanceUnit.MILES, repository.preferences.first().formatSettings.distanceUnit)
     }
 
     @Test
     fun `unknown stored distance unit falls back to KILOMETERS`() = runBlocking {
         dataStore.edit { prefs -> prefs[stringPreferencesKey("distance_unit")] = "UNKNOWN" }
 
-        assertEquals(DistanceUnit.KILOMETERS, repository.observeDistanceUnit().first())
+        assertEquals(DistanceUnit.KILOMETERS, repository.preferences.first().formatSettings.distanceUnit)
     }
 
     @Test
-    fun `currency change does not re-emit distance unit and vice versa`() = runBlocking {
-        val distanceEmissions = mutableListOf<DistanceUnit>()
-        val currencyEmissions = mutableListOf<Currency>()
-        val distanceJob = launch {
-            repository.observeDistanceUnit().take(2).toList(distanceEmissions)
-        }
-        val currencyJob = launch {
-            repository.observeCurrency().take(2).toList(currencyEmissions)
+    fun `sequential currency and distance unit updates keep both values in preferences`() = runBlocking {
+        val emissions = mutableListOf<UserPreferences>()
+        val collectJob = launch {
+            repository.preferences.take(3).toList(emissions)
         }
 
         repository.setCurrency(Currency.USD)
         repository.setDistanceUnit(DistanceUnit.MILES)
-        distanceJob.join()
-        currencyJob.join()
+        collectJob.join()
 
-        assertEquals(listOf(DistanceUnit.KILOMETERS, DistanceUnit.MILES), distanceEmissions)
-        assertEquals(listOf(Currency.RUB, Currency.USD), currencyEmissions)
+        assertEquals(
+            listOf(
+                UserPreferences(FormatSettings(DistanceUnit.KILOMETERS, Currency.RUB)),
+                UserPreferences(FormatSettings(DistanceUnit.KILOMETERS, Currency.USD)),
+                UserPreferences(FormatSettings(DistanceUnit.MILES, Currency.USD))
+            ),
+            emissions
+        )
     }
 
     private fun createDataStore(scope: CoroutineScope): DataStore<Preferences> =

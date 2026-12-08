@@ -3,7 +3,6 @@ package ru.haykor.carmanager.feature.reminders.component
 import org.junit.Test
 import ru.haykor.carmanager.core.domain.error.ReminderRuleError
 import ru.haykor.carmanager.core.domain.fixtures.aCategory
-import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.domain.model.ReminderRule
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -123,15 +122,5 @@ class RemindersSettingsReducerTest {
         )
 
         assertEquals(ReminderIntervalInputs(km = null, months = null), editor.toIntervalInputs())
-    }
-
-    @Test
-    fun `distance unit changed updates distanceUnit`() {
-        val state = RemindersSettingsReducer.reduce(
-            RemindersSettingsState(),
-            RemindersSettingsMutation.DistanceUnitChanged(DistanceUnit.MILES)
-        )
-
-        assertEquals(DistanceUnit.MILES, state.distanceUnit)
     }
 }
