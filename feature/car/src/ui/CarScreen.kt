@@ -37,6 +37,7 @@ import ru.haykor.carmanager.core.designsystem.CmSegmentedGap
 import ru.haykor.carmanager.core.designsystem.FormTextField
 import ru.haykor.carmanager.core.designsystem.LicensePlate
 import ru.haykor.carmanager.core.designsystem.LocalSpacing
+import ru.haykor.carmanager.core.designsystem.cmAnimateItem
 import ru.haykor.carmanager.core.designsystem.cmSegmentShape
 import ru.haykor.carmanager.core.designsystem.cmSegmentedShape
 import ru.haykor.carmanager.core.domain.CarId
@@ -530,6 +531,7 @@ fun LazyListScope.recordsDetails(
                         modifier = Modifier
                             .sharedBounds(key = recordId.value)
                             .padding(bottom = CmSegmentedGap)
+                            .cmAnimateItem()
                     )
                 }
             }
