@@ -32,7 +32,10 @@ internal class FakeServiceRecordRepository(initial: List<ServiceRecord>, val cat
 
     val updated = mutableListOf<Pair<ServiceRecordId, ServiceRecordDraft>>()
 
+    val deletedBatches = mutableListOf<Set<ServiceRecordId>>()
+
     var saveGate: CompletableDeferred<Unit>? = null
+    var deleteGate: CompletableDeferred<Unit>? = null
 
     /** Makes every write fail with [DataError] when set. */
     var writeError: DataError? = null
@@ -59,6 +62,16 @@ internal class FakeServiceRecordRepository(initial: List<ServiceRecord>, val cat
         writeError?.let { return DataResult.Failure(it) }
         records.update { it - id }
         return DataResult.Success(Unit)
+    }
+
+    override suspend fun deleteAll(ids: Set<ServiceRecordId>): DataResult<List<String>, DataError> {
+        deletedBatches.add(ids)
+        deleteGate?.await()
+        writeError?.let { return DataResult.Failure(it) }
+
+        val photoUris = ids.mapNotNull { id -> records.value[id]?.photoUri }
+        records.update { it - ids }
+        return DataResult.Success(photoUris)
     }
 
     override suspend fun createWithMileage(

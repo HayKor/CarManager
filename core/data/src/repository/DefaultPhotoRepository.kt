@@ -5,6 +5,8 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import io.github.vinceglb.filekit.*
 import io.github.vinceglb.filekit.exceptions.FileKitException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import ru.haykor.carmanager.core.data.local.di.FilesDir
 import ru.haykor.carmanager.core.domain.error.DataError
 import ru.haykor.carmanager.core.domain.repository.PhotoRepository
@@ -39,13 +41,13 @@ class DefaultPhotoRepository(@FilesDir private val filesDir: PlatformFile) : Pho
         DataResult.Failure(DataError.Local.Unknown)
     }
 
-    override suspend fun delete(keys: List<String>): EmptyResult<DataError> {
+    override suspend fun delete(keys: List<String>): EmptyResult<DataError> = withContext(Dispatchers.IO) {
         // Keys are app-private paths, so a plain file delete is enough. FileKit's delete checks for
         // symlinks via android.system.Os, which host unit tests cannot call.
         keys.forEach { key ->
             File(filesDir.path, key).delete()
         }
-        return DataResult.Success(Unit)
+        DataResult.Success(Unit)
     }
 
     override suspend fun saveToGallery(photoPath: String): EmptyResult<DataError> {

@@ -180,6 +180,19 @@
     <string name="delete_car_title">Delete the car?</string>
     <string name="delete_car_text">Are you sure you want to delete the car with its service history?</string>
 
+    <!-- Record selection -->
+    <string name="selection_count">%1$d selected</string>
+    <string name="selection_clear">Clear selection</string>
+    <string name="selection_select_record">Select record</string>
+    <plurals name="delete_records_title">
+        <item quantity="one">Delete service record?</item>
+        <item quantity="other">Delete %1$d service records?</item>
+    </plurals>
+    <plurals name="delete_records_text">
+        <item quantity="one">Are you sure you want to delete this service record?</item>
+        <item quantity="other">Are you sure you want to delete the %1$d selected service records?</item>
+    </plurals>
+
     <!-- Unsaved changes confirmation -->
     <string name="unsaved_changes_title">Save changes?</string>
     <string name="unsaved_changes_text">You have unsaved changes. Save them before leaving?</string>

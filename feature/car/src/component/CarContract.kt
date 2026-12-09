@@ -1,7 +1,6 @@
 package ru.haykor.carmanager.feature.car.component
 
 import androidx.compose.runtime.Immutable
-import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.error.DataError
 import ru.haykor.carmanager.core.domain.model.Car
 import ru.haykor.carmanager.core.domain.model.ReminderStatus
@@ -43,7 +42,6 @@ sealed interface MileageDialog {
 
 sealed interface CarIntent {
     data object EditCarClicked : CarIntent
-    data class RecordClicked(val recordId: ServiceRecordId) : CarIntent
     data object CreateRecordClicked : CarIntent
     data object BackClicked : CarIntent
 

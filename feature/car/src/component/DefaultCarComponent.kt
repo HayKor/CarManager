@@ -1,6 +1,7 @@
 package ru.haykor.carmanager.feature.car.component
 
 import com.arkivanov.decompose.ComponentContext
+import com.arkivanov.decompose.childContext
 import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.decompose.value.update
@@ -11,6 +12,8 @@ import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -28,6 +31,8 @@ import ru.haykor.carmanager.core.domain.usecase.ObserveCarRemindersUseCase
 import ru.haykor.carmanager.core.domain.usecase.UpdateCarMileageUseCase
 import ru.haykor.carmanager.core.presentation.component.createComponentScope
 import ru.haykor.carmanager.core.result.DataResult
+import ru.haykor.carmanager.feature.car.component.selection.RecordSelectionComponent
+import ru.haykor.carmanager.feature.car.component.selection.RecordSelectionIntent
 import kotlin.time.Clock
 
 private const val MAX_MILEAGE = 9_999_999L
@@ -44,9 +49,10 @@ class DefaultCarComponent(
     private val reminderRepository: ReminderRepository,
     private val reminderSnoozer: CarReminderSnoozer,
     private val clock: Clock,
+    recordSelectionFactory: RecordSelectionComponent.Factory,
     private val onBack: () -> Unit,
     private val onOpenEdit: () -> Unit,
-    private val onOpenRecord: (ServiceRecordId) -> Unit,
+    onOpenRecord: (ServiceRecordId) -> Unit,
     private val onOpenCreateRecord: () -> Unit,
     private val onOpenReminderRules: () -> Unit
 ) : CarComponent,
@@ -54,51 +60,61 @@ class DefaultCarComponent(
 
     private val scope = createComponentScope()
 
+    private val availableRecordIds = MutableStateFlow<Set<ServiceRecordId>?>(null)
+
+    override val recordSelection: RecordSelectionComponent = recordSelectionFactory.create(
+        ctx = childContext(key = "recordSelection"),
+        availableRecordIds = availableRecordIds.filterNotNull(),
+        onOpenRecord = onOpenRecord
+    )
+
     override val state: Value<CarState>
         field = MutableValue<CarState>(CarState())
 
     private val _events = Channel<CarEvent>(Channel.BUFFERED)
     override val events = _events.receiveAsFlow()
 
-    override fun accept(intent: CarIntent) = when (intent) {
-        CarIntent.BackClicked -> onBack()
+    override fun accept(intent: CarIntent) {
+        if (recordSelection.state.value.isDeleting) return
 
-        CarIntent.EditCarClicked -> onOpenEdit()
+        when (intent) {
+            CarIntent.BackClicked -> onBack()
 
-        CarIntent.CreateRecordClicked -> onOpenCreateRecord()
+            CarIntent.EditCarClicked -> onOpenEdit()
 
-        is CarIntent.RecordClicked -> onOpenRecord(intent.recordId)
+            CarIntent.CreateRecordClicked -> onOpenCreateRecord()
 
-        CarIntent.ReminderRulesClicked -> onOpenReminderRules()
+            CarIntent.ReminderRulesClicked -> onOpenReminderRules()
 
-        CarIntent.SnoozeClicked -> snooze()
+            CarIntent.SnoozeClicked -> snooze()
 
-        CarIntent.UpdateMileageClicked -> {
-            reduce(CarMutation.ShowMileageDialog)
-        }
+            CarIntent.UpdateMileageClicked -> {
+                reduce(CarMutation.ShowMileageDialog)
+            }
 
-        is CarIntent.MileageChanged -> {
-            reduce(CarMutation.MileageChanged(intent.value))
-        }
+            is CarIntent.MileageChanged -> {
+                reduce(CarMutation.MileageChanged(intent.value))
+            }
 
-        CarIntent.MileageSaveClicked -> {
-            saveMileage()
-        }
+            CarIntent.MileageSaveClicked -> {
+                saveMileage()
+            }
 
-        CarIntent.MileageDialogDismissed -> {
-            reduce(CarMutation.HideMileageDialog)
-        }
+            CarIntent.MileageDialogDismissed -> {
+                reduce(CarMutation.HideMileageDialog)
+            }
 
-        CarIntent.DeleteClicked -> {
-            reduce(CarMutation.SetShowDialog(true))
-        }
+            CarIntent.DeleteClicked -> {
+                reduce(CarMutation.SetShowDialog(true))
+            }
 
-        CarIntent.DeleteDismissed -> {
-            reduce(CarMutation.SetShowDialog(false))
-        }
+            CarIntent.DeleteDismissed -> {
+                reduce(CarMutation.SetShowDialog(false))
+            }
 
-        CarIntent.DeleteConfirmed -> {
-            delete()
+            CarIntent.DeleteConfirmed -> {
+                delete()
+            }
         }
     }
 
@@ -123,6 +139,17 @@ class DefaultCarComponent(
                 observeCarReminders(id).map(CarMutation::RemindersLoaded)
             ).collect { mutation ->
                 reduce(mutation)
+                when (mutation) {
+                    is CarMutation.RecordsLoaded -> {
+                        availableRecordIds.value = mutation.records.mapTo(hashSetOf()) { it.record.id }
+                    }
+
+                    CarMutation.CarNotFound -> {
+                        availableRecordIds.value = emptySet()
+                    }
+
+                    else -> Unit
+                }
             }
         }
     }
@@ -207,6 +234,7 @@ class DefaultCarComponent(
     private fun delete() {
         if (state.value.isDeleting) return
 
+        recordSelection.accept(RecordSelectionIntent.ClearSelectionClicked)
         reduce(CarMutation.SetIsDeleting(true))
         reduce(CarMutation.SetShowDialog(false))
         scope.launch {
@@ -241,7 +269,8 @@ class DefaultCarComponentFactory(
     private val scheduler: ReminderScheduler,
     private val reminderRepository: ReminderRepository,
     private val reminderSnoozer: CarReminderSnoozer,
-    private val clock: Clock
+    private val clock: Clock,
+    private val recordSelectionFactory: RecordSelectionComponent.Factory
 ) : CarComponent.Factory {
 
     override fun create(
@@ -264,6 +293,7 @@ class DefaultCarComponentFactory(
         reminderRepository,
         reminderSnoozer,
         clock,
+        recordSelectionFactory,
         onBack,
         onOpenEdit,
         onOpenRecord,
