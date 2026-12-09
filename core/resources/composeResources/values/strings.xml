@@ -1,7 +1,7 @@
 <resources>
 
     <!-- App -->
-    <string name="app_name">Car Manager</string>
+    <string name="app_name">Karyto</string>
 
     <!-- Common -->
     <string name="go_back">Go back</string>
