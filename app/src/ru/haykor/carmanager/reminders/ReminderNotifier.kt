@@ -66,7 +66,7 @@ class ReminderNotifier(
     }
 
     private suspend fun body(notification: ReminderNotification): String {
-        val distanceUnit = userPreferencesRepository.observeDistanceUnit().first()
+        val distanceUnit = userPreferencesRepository.preferences.first().formatSettings.distanceUnit
         val items = notification.items
         val lines = items.take(MAX_ITEMS).map { item ->
             getString(Res.string.reminders_notification_item, item.categoryName, itemDescription(item, distanceUnit))

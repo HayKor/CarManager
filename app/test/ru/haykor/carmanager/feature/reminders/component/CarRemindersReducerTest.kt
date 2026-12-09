@@ -6,7 +6,6 @@ import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.error.ReminderRuleError
 import ru.haykor.carmanager.core.domain.fixtures.FakeReminderRuleRepository
 import ru.haykor.carmanager.core.domain.fixtures.aCategory
-import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.domain.model.ReminderRule
 import ru.haykor.carmanager.core.domain.usecase.ReminderRuleTarget
 import ru.haykor.carmanager.core.domain.usecase.SaveReminderRuleUseCase
@@ -172,15 +171,5 @@ class CarRemindersReducerTest {
         )
 
         assertEquals(CarRuleSavePlan.Clear(oil.id), CarRemindersReducer.savePlan(editor))
-    }
-
-    @Test
-    fun `distance unit changed updates distanceUnit`() {
-        val state = CarRemindersReducer.reduce(
-            CarRemindersState(),
-            CarRemindersMutation.DistanceUnitChanged(DistanceUnit.MILES)
-        )
-
-        assertEquals(DistanceUnit.MILES, state.distanceUnit)
     }
 }

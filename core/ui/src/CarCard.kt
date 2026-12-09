@@ -26,7 +26,6 @@ import ru.haykor.carmanager.core.designsystem.LocalSpacing
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.PlateCountry
 import ru.haykor.carmanager.core.domain.model.Car
-import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.domain.model.ReminderLevel
 import ru.haykor.carmanager.core.ui.theme.AppTheme
 import ru.haykor.carmanager.core.ui.theme.reminderLevelColors
@@ -38,13 +37,13 @@ import ru.haykor.carmanager.reminder_warning
 @Composable
 fun CarCard(
     car: Car,
-    distanceUnit: DistanceUnit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     shapes: ListItemShapes = ListItemDefaults.shapes(),
     reminderLevel: ReminderLevel? = null
 ) {
     val spacing = LocalSpacing.current
+    val distanceUnit = LocalFormatSettings.current.distanceUnit
     CmNavRow(
         onClick = onClick,
         modifier = modifier,
@@ -131,7 +130,6 @@ private val previewCar = Car(
 private fun CarCardPreview() = AppTheme {
     CarCard(
         car = previewCar,
-        distanceUnit = DistanceUnit.DEFAULT,
         onClick = {}
     )
 }

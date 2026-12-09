@@ -7,6 +7,7 @@ import com.arkivanov.essenty.lifecycle.create
 import com.arkivanov.essenty.lifecycle.destroy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -90,17 +91,6 @@ class DefaultSettingsComponentTest {
     }
 
     @Test
-    fun `observes initial currency and reactive updates`() = runTest(dispatcher) {
-        preferencesRepository = FakeUserPreferencesRepository(initialCurrency = Currency.EUR)
-        val component = createComponent()
-
-        assertEquals(Currency.EUR, component.state.value.currency)
-
-        preferencesRepository.emit(Currency.UAH)
-        assertEquals(Currency.UAH, component.state.value.currency)
-    }
-
-    @Test
     fun `currency click opens dialog and dismiss closes it`() = runTest(dispatcher) {
         val component = createComponent()
 
@@ -121,7 +111,7 @@ class DefaultSettingsComponentTest {
 
         assertFalse(component.state.value.isCurrencyDialogVisible)
         assertEquals(listOf(Currency.USD), preferencesRepository.savedCurrencies)
-        assertEquals(Currency.USD, component.state.value.currency)
+        assertEquals(Currency.USD, preferencesRepository.preferences.first().formatSettings.currency)
     }
 
     @Test
@@ -147,19 +137,8 @@ class DefaultSettingsComponentTest {
         runCurrent()
 
         assertFalse(component.state.value.isCurrencyDialogVisible)
-        assertEquals(Currency.RUB, component.state.value.currency)
+        assertEquals(Currency.RUB, preferencesRepository.preferences.first().formatSettings.currency)
         assertEquals(listOf<SettingsEvent>(SettingsEvent.SaveFailed(DataError.Local.Unknown)), events)
-    }
-
-    @Test
-    fun `observes initial distance unit and reactive updates`() = runTest(dispatcher) {
-        preferencesRepository = FakeUserPreferencesRepository(initialDistanceUnit = DistanceUnit.MILES)
-        val component = createComponent()
-
-        assertEquals(DistanceUnit.MILES, component.state.value.distanceUnit)
-
-        preferencesRepository.emitDistanceUnit(DistanceUnit.KILOMETERS)
-        assertEquals(DistanceUnit.KILOMETERS, component.state.value.distanceUnit)
     }
 
     @Test
@@ -170,7 +149,7 @@ class DefaultSettingsComponentTest {
         runCurrent()
 
         assertEquals(listOf(DistanceUnit.MILES), preferencesRepository.savedDistanceUnits)
-        assertEquals(DistanceUnit.MILES, component.state.value.distanceUnit)
+        assertEquals(DistanceUnit.MILES, preferencesRepository.preferences.first().formatSettings.distanceUnit)
     }
 
     @Test
@@ -193,7 +172,7 @@ class DefaultSettingsComponentTest {
         component.accept(SettingsIntent.DistanceUnitSelected(DistanceUnit.MILES))
         runCurrent()
 
-        assertEquals(DistanceUnit.KILOMETERS, component.state.value.distanceUnit)
+        assertEquals(DistanceUnit.KILOMETERS, preferencesRepository.preferences.first().formatSettings.distanceUnit)
         assertEquals(listOf<SettingsEvent>(SettingsEvent.SaveFailed(DataError.Local.Unknown)), events)
     }
 

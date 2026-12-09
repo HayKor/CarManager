@@ -36,9 +36,9 @@ import org.jetbrains.compose.resources.stringResource
 import ru.haykor.carmanager.*
 import ru.haykor.carmanager.core.designsystem.*
 import ru.haykor.carmanager.core.domain.error.ReminderRuleError
-import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.domain.model.ReminderRule
 import ru.haykor.carmanager.core.presentation.coroutines.ObserveAsEvents
+import ru.haykor.carmanager.core.ui.LocalFormatSettings
 import ru.haykor.carmanager.core.ui.formatNumber
 import ru.haykor.carmanager.core.ui.intervalRes
 import ru.haykor.carmanager.feature.reminders.REMINDER_CHANNEL_ID
@@ -134,7 +134,6 @@ internal fun RemindersSettingsContent(
             itemsIndexed(state.rows, key = { _, row -> row.category.id.value }) { index, row ->
                 ReminderRuleRow(
                     row = row,
-                    distanceUnit = state.distanceUnit,
                     shapes = cmSegmentedShape(index, state.rows.size),
                     onEdit = { onIntent(RemindersSettingsIntent.EditClicked(row.category.id)) },
                     onToggle = { enabled -> onIntent(RemindersSettingsIntent.Toggled(row.category.id, enabled)) }
@@ -146,7 +145,6 @@ internal fun RemindersSettingsContent(
     state.editor?.let { editor ->
         ReminderRuleEditor(
             editor = editor,
-            distanceUnit = state.distanceUnit,
             onIntent = onIntent
         )
     }
@@ -155,7 +153,6 @@ internal fun RemindersSettingsContent(
 @Composable
 private fun ReminderRuleRow(
     row: CategoryRuleRow,
-    distanceUnit: DistanceUnit,
     shapes: ListItemShapes,
     onEdit: () -> Unit,
     onToggle: (Boolean) -> Unit
@@ -168,7 +165,7 @@ private fun ReminderRuleRow(
         onClick = { onToggle(!checked) },
         shapes = shapes,
         enabled = enabled,
-        supportingContent = { Text(intervalSummary(row.rule, distanceUnit)) },
+        supportingContent = { Text(intervalSummary(row.rule)) },
         trailingContent = {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(spacing.xs),
@@ -200,7 +197,8 @@ private fun ReminderRuleRow(
 }
 
 @Composable
-internal fun intervalSummary(rule: ReminderRule?, distanceUnit: DistanceUnit): String {
+internal fun intervalSummary(rule: ReminderRule?): String {
+    val distanceUnit = LocalFormatSettings.current.distanceUnit
     val km = rule?.intervalKm
     val months = rule?.intervalMonths
     return when {
@@ -235,16 +233,11 @@ private fun NotificationsOffBanner(onOpenSettings: () -> Unit) {
 }
 
 @Composable
-private fun ReminderRuleEditor(
-    editor: ReminderRuleEditorState,
-    distanceUnit: DistanceUnit,
-    onIntent: (RemindersSettingsIntent) -> Unit
-) {
+private fun ReminderRuleEditor(editor: ReminderRuleEditorState, onIntent: (RemindersSettingsIntent) -> Unit) {
     ReminderRuleDialog(
         title = editor.categoryName,
         intervalKm = editor.intervalKm,
         intervalMonths = editor.intervalMonths,
-        distanceUnit = distanceUnit,
         error = editor.error?.let { stringResource(it.toMessageRes()) },
         isSaving = editor.isSaving,
         onIntervalKmChange = { onIntent(RemindersSettingsIntent.IntervalKmChanged(it)) },

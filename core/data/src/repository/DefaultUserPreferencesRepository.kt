@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.map
 import ru.haykor.carmanager.core.domain.error.DataError
 import ru.haykor.carmanager.core.domain.model.Currency
 import ru.haykor.carmanager.core.domain.model.DistanceUnit
+import ru.haykor.carmanager.core.domain.model.FormatSettings
+import ru.haykor.carmanager.core.domain.model.UserPreferences
 import ru.haykor.carmanager.core.domain.repository.UserPreferencesRepository
 import ru.haykor.carmanager.core.result.DataResult
 import ru.haykor.carmanager.core.result.EmptyResult
@@ -26,24 +28,25 @@ import kotlin.coroutines.cancellation.CancellationException
 @ContributesBinding(AppScope::class)
 class DefaultUserPreferencesRepository(private val dataStore: DataStore<Preferences>) : UserPreferencesRepository {
 
-    override fun observeCurrency(): Flow<Currency> = preferencesData()
-        .map { prefs -> Currency.fromNameOrDefault(prefs[KEY_CURRENCY]) }
+    override val preferences: Flow<UserPreferences> = dataStore.data
+        .catch { e ->
+            if (e is IOException) emit(emptyPreferences()) else throw e
+        }
+        .map { prefs ->
+            UserPreferences(
+                formatSettings = FormatSettings(
+                    distanceUnit = DistanceUnit.fromNameOrDefault(prefs[KEY_DISTANCE_UNIT]),
+                    currency = Currency.fromNameOrDefault(prefs[KEY_CURRENCY])
+                )
+            )
+        }
         .distinctUntilChanged()
 
     override suspend fun setCurrency(currency: Currency): EmptyResult<DataError> =
         editPreferences { prefs -> prefs[KEY_CURRENCY] = currency.name }
 
-    override fun observeDistanceUnit(): Flow<DistanceUnit> = preferencesData()
-        .map { prefs -> DistanceUnit.fromNameOrDefault(prefs[KEY_DISTANCE_UNIT]) }
-        .distinctUntilChanged()
-
     override suspend fun setDistanceUnit(unit: DistanceUnit): EmptyResult<DataError> =
         editPreferences { prefs -> prefs[KEY_DISTANCE_UNIT] = unit.name }
-
-    private fun preferencesData(): Flow<Preferences> = dataStore.data
-        .catch { e ->
-            if (e is IOException) emit(emptyPreferences()) else throw e
-        }
 
     private suspend fun editPreferences(block: (MutablePreferences) -> Unit): EmptyResult<DataError> = try {
         dataStore.edit(block)

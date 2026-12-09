@@ -23,7 +23,6 @@ import ru.haykor.carmanager.core.domain.repository.CarRepository
 import ru.haykor.carmanager.core.domain.repository.ReminderRepository
 import ru.haykor.carmanager.core.domain.repository.ReminderScheduler
 import ru.haykor.carmanager.core.domain.repository.ServiceRecordRepository
-import ru.haykor.carmanager.core.domain.repository.UserPreferencesRepository
 import ru.haykor.carmanager.core.domain.usecase.DeleteCarUseCase
 import ru.haykor.carmanager.core.domain.usecase.ObserveCarRemindersUseCase
 import ru.haykor.carmanager.core.domain.usecase.UpdateCarMileageUseCase
@@ -44,7 +43,6 @@ class DefaultCarComponent(
     private val scheduler: ReminderScheduler,
     private val reminderRepository: ReminderRepository,
     private val reminderSnoozer: CarReminderSnoozer,
-    private val userPreferencesRepository: UserPreferencesRepository,
     private val clock: Clock,
     private val onBack: () -> Unit,
     private val onOpenEdit: () -> Unit,
@@ -122,9 +120,7 @@ class DefaultCarComponent(
                     if (car == null) CarMutation.CarNotFound else CarMutation.CarLoaded(car)
                 },
                 recordRepository.observeByCar(id).map(CarMutation::RecordsLoaded),
-                observeCarReminders(id).map(CarMutation::RemindersLoaded),
-                userPreferencesRepository.observeCurrency().map(CarMutation::CurrencyChanged),
-                userPreferencesRepository.observeDistanceUnit().map(CarMutation::DistanceUnitChanged)
+                observeCarReminders(id).map(CarMutation::RemindersLoaded)
             ).collect { mutation ->
                 reduce(mutation)
             }
@@ -245,7 +241,6 @@ class DefaultCarComponentFactory(
     private val scheduler: ReminderScheduler,
     private val reminderRepository: ReminderRepository,
     private val reminderSnoozer: CarReminderSnoozer,
-    private val userPreferencesRepository: UserPreferencesRepository,
     private val clock: Clock
 ) : CarComponent.Factory {
 
@@ -268,7 +263,6 @@ class DefaultCarComponentFactory(
         scheduler,
         reminderRepository,
         reminderSnoozer,
-        userPreferencesRepository,
         clock,
         onBack,
         onOpenEdit,

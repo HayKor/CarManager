@@ -28,9 +28,7 @@ import ru.haykor.carmanager.core.domain.fixtures.CategoryRuleCall
 import ru.haykor.carmanager.core.domain.fixtures.FakeReminderRuleRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeReminderScheduler
 import ru.haykor.carmanager.core.domain.fixtures.FakeServiceCategoryRepository
-import ru.haykor.carmanager.core.domain.fixtures.FakeUserPreferencesRepository
 import ru.haykor.carmanager.core.domain.fixtures.aCategory
-import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.domain.model.ReminderRule
 import ru.haykor.carmanager.core.domain.repository.ReminderRuleRepository
 import ru.haykor.carmanager.core.domain.repository.ReminderScheduler
@@ -50,7 +48,6 @@ class DefaultRemindersSettingsComponentTest {
     private val categoryRepository = FakeServiceCategoryRepository(categories)
     private val ruleRepository = FakeReminderRuleRepository()
     private val scheduler = FakeReminderScheduler()
-    private val preferencesRepository = FakeUserPreferencesRepository()
 
     @Before
     fun setUp() {
@@ -328,7 +325,6 @@ class DefaultRemindersSettingsComponentTest {
             SaveReminderRuleUseCase(repository),
             repository,
             categoryRepository,
-            preferencesRepository,
             recordingScheduler
         )
         val lifecycle = LifecycleRegistry().apply { create() }
@@ -469,15 +465,6 @@ class DefaultRemindersSettingsComponentTest {
         assertEquals(1, scheduler.immediateChecks)
     }
 
-    @Test
-    fun `distance unit updates reactively from preferences`() = runTest(dispatcher) {
-        val component = createComponent()
-        assertEquals(DistanceUnit.KILOMETERS, component.state.value.distanceUnit)
-
-        preferencesRepository.emitDistanceUnit(DistanceUnit.MILES)
-        assertEquals(DistanceUnit.MILES, component.state.value.distanceUnit)
-    }
-
     private fun createComponent(
         repository: ReminderRuleRepository = ruleRepository,
         reminderScheduler: ReminderScheduler = scheduler
@@ -485,7 +472,6 @@ class DefaultRemindersSettingsComponentTest {
         saveRule = SaveReminderRuleUseCase(repository),
         ruleRepository = repository,
         categoryRepository = categoryRepository,
-        userPreferencesRepository = preferencesRepository,
         scheduler = reminderScheduler
     ).create(DefaultComponentContext(LifecycleRegistry()), onBack = {})
 }

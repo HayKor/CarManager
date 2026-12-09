@@ -3,15 +3,24 @@ package ru.haykor.carmanager.root.component
 import com.arkivanov.decompose.Cancellation
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.router.stack.*
+import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
+import com.arkivanov.decompose.value.update
 import com.arkivanov.essenty.backhandler.BackCallback
 import com.arkivanov.essenty.lifecycle.doOnDestroy
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.serialization.Serializable
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.model.EditorMode
+import ru.haykor.carmanager.core.domain.model.FormatSettings
+import ru.haykor.carmanager.core.domain.repository.UserPreferencesRepository
+import ru.haykor.carmanager.core.presentation.component.createComponentScope
 import ru.haykor.carmanager.feature.car.component.CarComponent
 import ru.haykor.carmanager.feature.carEditor.component.CarEditorComponent
 import ru.haykor.carmanager.feature.categories.component.CategoriesComponent
@@ -37,11 +46,15 @@ class DefaultRootComponent(
     private val carFactory: CarComponent.Factory,
     private val carEditorFactory: CarEditorComponent.Factory,
     private val serviceEditorFactory: ServiceEditorComponent.Factory,
-    private val photoViewerFactory: PhotoViewerComponent.Factory
+    private val photoViewerFactory: PhotoViewerComponent.Factory,
+    userPreferencesRepository: UserPreferencesRepository
 ) : RootComponent,
     ComponentContext by componentContext {
 
+    private val scope = createComponentScope()
     private val navigation = StackNavigation<Config>()
+    private val _formatSettings = MutableValue(FormatSettings())
+    override val formatSettings: Value<FormatSettings> = _formatSettings
 
     private val tabBackCallback = BackCallback(isEnabled = false) {
         activeMain()?.onTabSelected(MainTab.Garage)
@@ -60,6 +73,11 @@ class DefaultRootComponent(
         )
 
     init {
+        userPreferencesRepository.preferences
+            .map { it.formatSettings }
+            .distinctUntilChanged()
+            .onEach { settings -> _formatSettings.update { settings } }
+            .launchIn(scope)
         backHandler.register(tabBackCallback)
         pagesSubscription = activeMain()?.pages?.subscribe { updateTabBackCallback() }
         stackSubscription = childStack.subscribe { updateTabBackCallback() }
@@ -216,7 +234,8 @@ class DefaultRootComponentFactory(
     private val carFactory: CarComponent.Factory,
     private val carEditorFactory: CarEditorComponent.Factory,
     private val serviceEditorFactory: ServiceEditorComponent.Factory,
-    private val photoViewerFactory: PhotoViewerComponent.Factory
+    private val photoViewerFactory: PhotoViewerComponent.Factory,
+    private val userPreferencesRepository: UserPreferencesRepository
 ) : RootComponent.Factory {
     override fun create(ctx: ComponentContext): RootComponent = DefaultRootComponent(
         componentContext = ctx,
@@ -230,6 +249,7 @@ class DefaultRootComponentFactory(
         carFactory = carFactory,
         carEditorFactory = carEditorFactory,
         serviceEditorFactory = serviceEditorFactory,
-        photoViewerFactory = photoViewerFactory
+        photoViewerFactory = photoViewerFactory,
+        userPreferencesRepository = userPreferencesRepository
     )
 }

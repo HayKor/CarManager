@@ -16,7 +16,6 @@ import ru.haykor.carmanager.core.domain.fixtures.FakeCarRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeReminderRuleRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeServiceCategoryRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeServiceRecordRepository
-import ru.haykor.carmanager.core.domain.fixtures.FakeUserPreferencesRepository
 import ru.haykor.carmanager.core.domain.fixtures.aCategory
 import ru.haykor.carmanager.core.domain.fixtures.clock
 import ru.haykor.carmanager.core.domain.usecase.ObserveGarageReminderLevelsUseCase
@@ -58,7 +57,6 @@ class DefaultMainComponentTest {
                             clock
                         ),
                         searchCars = SearchCarsUseCase(repository),
-                        userPreferencesRepository = FakeUserPreferencesRepository(),
                         onOpenCar = {},
                         onAddCar = {}
                     )

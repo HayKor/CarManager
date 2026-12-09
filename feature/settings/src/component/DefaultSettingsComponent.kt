@@ -9,8 +9,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import ru.haykor.carmanager.core.domain.model.Currency
@@ -33,15 +32,6 @@ class DefaultSettingsComponent(
     private val _events = Channel<SettingsEvent>(Channel.BUFFERED)
     override val events = _events.receiveAsFlow()
 
-    init {
-        userPreferencesRepository.observeCurrency()
-            .onEach { reduce(SettingsMutation.CurrencyLoaded(it)) }
-            .launchIn(scope)
-        userPreferencesRepository.observeDistanceUnit()
-            .onEach { reduce(SettingsMutation.DistanceUnitLoaded(it)) }
-            .launchIn(scope)
-    }
-
     override fun accept(intent: SettingsIntent) {
         if (lifecycle.state == Lifecycle.State.DESTROYED) return
 
@@ -57,9 +47,9 @@ class DefaultSettingsComponent(
 
     private fun selectCurrency(currency: Currency) {
         reduce(SettingsMutation.SetCurrencyDialogVisible(false))
-        if (currency == state.value.currency) return
 
         scope.launch {
+            if (currency == userPreferencesRepository.preferences.first().formatSettings.currency) return@launch
             when (val result = userPreferencesRepository.setCurrency(currency)) {
                 is DataResult.Success -> Unit
                 is DataResult.Failure -> _events.send(SettingsEvent.SaveFailed(result.error))
@@ -68,9 +58,8 @@ class DefaultSettingsComponent(
     }
 
     private fun selectDistanceUnit(unit: DistanceUnit) {
-        if (unit == state.value.distanceUnit) return
-
         scope.launch {
+            if (unit == userPreferencesRepository.preferences.first().formatSettings.distanceUnit) return@launch
             when (val result = userPreferencesRepository.setDistanceUnit(unit)) {
                 is DataResult.Success -> Unit
                 is DataResult.Failure -> _events.send(SettingsEvent.SaveFailed(result.error))

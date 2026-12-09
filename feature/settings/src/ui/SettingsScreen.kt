@@ -24,6 +24,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +49,9 @@ import ru.haykor.carmanager.core.designsystem.CmSegmentedColumn
 import ru.haykor.carmanager.core.designsystem.LocalSpacing
 import ru.haykor.carmanager.core.domain.model.Currency
 import ru.haykor.carmanager.core.domain.model.DistanceUnit
+import ru.haykor.carmanager.core.domain.model.FormatSettings
 import ru.haykor.carmanager.core.presentation.coroutines.ObserveAsEvents
+import ru.haykor.carmanager.core.ui.LocalFormatSettings
 import ru.haykor.carmanager.core.ui.theme.AppTheme
 import ru.haykor.carmanager.core.ui.toUiText
 import ru.haykor.carmanager.currency_eur
@@ -118,7 +121,8 @@ fun SettingsScreen(component: SettingsComponent, modifier: Modifier = Modifier) 
 @Composable
 internal fun SettingsContent(state: SettingsState, onIntent: (SettingsIntent) -> Unit, modifier: Modifier = Modifier) {
     val spacing = LocalSpacing.current
-    val currencyValue = currencyOptionLabel(state.currency)
+    val formatSettings = LocalFormatSettings.current
+    val currencyValue = currencyOptionLabel(formatSettings.currency)
     val sections = listOf(
         SettingsSection(
             title = Res.string.settings_section_reminders,
@@ -148,13 +152,13 @@ internal fun SettingsContent(state: SettingsState, onIntent: (SettingsIntent) ->
                 SettingsItem.Value(
                     title = Res.string.settings_currency,
                     value = currencyValue,
-                    symbol = state.currency.symbol,
+                    symbol = formatSettings.currency.symbol,
                     intent = SettingsIntent.CurrencyClicked
                 ),
                 SettingsItem.DistanceUnitChoice(
                     title = Res.string.settings_distance_unit,
                     description = Res.string.settings_distance_unit_description,
-                    selected = state.distanceUnit
+                    selected = formatSettings.distanceUnit
                 )
             )
         )
@@ -179,7 +183,7 @@ internal fun SettingsContent(state: SettingsState, onIntent: (SettingsIntent) ->
 
     if (state.isCurrencyDialogVisible) {
         CurrencyPickerDialog(
-            selected = state.currency,
+            selected = formatSettings.currency,
             onSelect = { onIntent(SettingsIntent.CurrencySelected(it)) },
             onDismiss = { onIntent(SettingsIntent.CurrencyDialogDismissed) }
         )
@@ -301,9 +305,11 @@ private fun SettingsContentPreview() {
 @Composable
 private fun SettingsContentCurrencyDialogPreview() {
     AppTheme {
-        SettingsContent(
-            state = SettingsState(currency = Currency.USD, isCurrencyDialogVisible = true),
-            onIntent = {}
-        )
+        CompositionLocalProvider(LocalFormatSettings provides FormatSettings(currency = Currency.USD)) {
+            SettingsContent(
+                state = SettingsState(isCurrencyDialogVisible = true),
+                onIntent = {}
+            )
+        }
     }
 }

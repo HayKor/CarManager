@@ -31,6 +31,7 @@ import ru.haykor.carmanager.core.designsystem.UnsavedChangesDialog
 import ru.haykor.carmanager.core.domain.PlateCountry
 import ru.haykor.carmanager.core.domain.model.*
 import ru.haykor.carmanager.core.presentation.coroutines.ObserveAsEvents
+import ru.haykor.carmanager.core.ui.LocalFormatSettings
 import ru.haykor.carmanager.core.ui.invalidMileageErrorRes
 import ru.haykor.carmanager.core.ui.theme.AppTheme
 import ru.haykor.carmanager.core.ui.toUiText
@@ -128,6 +129,7 @@ private fun CarEditorForm(
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalSpacing.current
+    val distanceUnit = LocalFormatSettings.current.distanceUnit
     val input = form.currentInput
 
     if (form.isExitDialogVisible) {
@@ -163,7 +165,7 @@ private fun CarEditorForm(
                     value = input.mileage,
                     form = form,
                     onIntent = onIntent,
-                    suffix = stringResource(form.distanceUnit.unitRes()),
+                    suffix = stringResource(distanceUnit.unitRes()),
                     inputFilter = ::digitsOnly,
                     keyboardOptions = NumberKeyboard,
                     modifier = Modifier.weight(1.4f)
@@ -262,7 +264,7 @@ private fun CarField(
         onValueChange = { onIntent(CarEditorIntent.FieldChanged(field, inputFilter(it))) },
         onFocusLost = { onIntent(CarEditorIntent.FieldBlurred(field)) },
         label = field.label(),
-        error = form.errors[field]?.message(field, form.currentInput.plateCountry, form.distanceUnit),
+        error = form.errors[field]?.message(field, form.currentInput.plateCountry),
         hint = hint,
         placeholder = placeholder,
         suffix = suffix,
@@ -416,20 +418,19 @@ private fun CarField.label(): String = stringResource(
 )
 
 @Composable
-private fun CarFieldError.message(field: CarField, plateCountry: PlateCountry, distanceUnit: DistanceUnit): String =
-    when (this) {
-        Required -> stringResource(Res.string.error_required)
+private fun CarFieldError.message(field: CarField, plateCountry: PlateCountry): String = when (this) {
+    Required -> stringResource(Res.string.error_required)
 
-        is TooLong -> stringResource(Res.string.error_too_long, maxLength)
+    is TooLong -> stringResource(Res.string.error_too_long, maxLength)
 
-        Invalid -> when (field) {
-            CarField.YEAR -> stringResource(Res.string.error_invalid_year)
-            CarField.MILEAGE -> stringResource(distanceUnit.invalidMileageErrorRes())
-            CarField.VIN -> stringResource(Res.string.error_invalid_vin)
-            CarField.PLATE -> stringResource(Res.string.error_invalid_plate, plateCountry.example)
-            CarField.BRAND, CarField.MODEL, CarField.NOTE -> stringResource(Res.string.error_invalid)
-        }
+    Invalid -> when (field) {
+        CarField.YEAR -> stringResource(Res.string.error_invalid_year)
+        CarField.MILEAGE -> stringResource(LocalFormatSettings.current.distanceUnit.invalidMileageErrorRes())
+        CarField.VIN -> stringResource(Res.string.error_invalid_vin)
+        CarField.PLATE -> stringResource(Res.string.error_invalid_plate, plateCountry.example)
+        CarField.BRAND, CarField.MODEL, CarField.NOTE -> stringResource(Res.string.error_invalid)
     }
+}
 
 /** Regional indicator symbols: "RU" → 🇷🇺 */
 private val PlateCountry.flag: String

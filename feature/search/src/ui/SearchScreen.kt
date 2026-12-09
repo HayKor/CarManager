@@ -107,8 +107,6 @@ internal fun SearchContent(state: SearchState, onIntent: (SearchIntent) -> Unit,
                         query = state.query,
                         filters = state.filters,
                         groups = content.groups,
-                        currency = state.currency,
-                        distanceUnit = state.distanceUnit,
                         onIntent = onIntent
                     )
                 }
@@ -201,8 +199,6 @@ private fun SearchBody(
     query: String,
     filters: SearchFilters,
     groups: List<CarSearchResult>,
-    currency: Currency,
-    distanceUnit: DistanceUnit,
     onIntent: (SearchIntent) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -238,8 +234,6 @@ private fun SearchBody(
 
             is SearchBodyState.Results -> SearchResultsList(
                 groups = target.groups,
-                currency = currency,
-                distanceUnit = distanceUnit,
                 onIntent = onIntent
             )
         }
@@ -247,12 +241,7 @@ private fun SearchBody(
 }
 
 @Composable
-private fun SearchResultsList(
-    groups: List<CarSearchResult>,
-    currency: Currency,
-    distanceUnit: DistanceUnit,
-    onIntent: (SearchIntent) -> Unit
-) {
+private fun SearchResultsList(groups: List<CarSearchResult>, onIntent: (SearchIntent) -> Unit) {
     val spacing = LocalSpacing.current
     LazyColumn(
         modifier = Modifier
@@ -271,7 +260,6 @@ private fun SearchResultsList(
             stickyHeader(key = "car_${group.car.id.value}") {
                 SearchCarHeader(
                     car = group.car,
-                    distanceUnit = distanceUnit,
                     hasRecords = group.records.isNotEmpty(),
                     onClick = { onIntent(SearchIntent.CarClicked(group.car.id)) },
                     modifier = Modifier
@@ -286,8 +274,6 @@ private fun SearchResultsList(
             ) { index, record ->
                 ServiceRecordRow(
                     record = record,
-                    currency = currency,
-                    distanceUnit = distanceUnit,
                     shapes = cmSegmentedShape(index + 1, group.records.size + 1),
                     onClick = { onIntent(SearchIntent.RecordClicked(record.record.id)) },
                     modifier = Modifier
@@ -521,13 +507,8 @@ private fun CarFilterRow(car: Car, checked: Boolean, onCheckedChange: () -> Unit
 }
 
 @Composable
-private fun SearchCarHeader(
-    car: Car,
-    distanceUnit: DistanceUnit,
-    hasRecords: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+private fun SearchCarHeader(car: Car, hasRecords: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val distanceUnit = LocalFormatSettings.current.distanceUnit
     val subtitle = listOfNotNull(
         stringResource(distanceUnit.mileageRes(), formatNumber(car.mileage)),
         car.plate

@@ -40,7 +40,6 @@ import ru.haykor.carmanager.core.designsystem.CmSectionHeader
 import ru.haykor.carmanager.core.designsystem.CmSegmentedGap
 import ru.haykor.carmanager.core.designsystem.LocalSpacing
 import ru.haykor.carmanager.core.designsystem.cmSegmentedShape
-import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.presentation.coroutines.ObserveAsEvents
 import ru.haykor.carmanager.feature.reminders.component.CarRemindersComponent
 import ru.haykor.carmanager.feature.reminders.component.CarRemindersEvent
@@ -140,7 +139,6 @@ internal fun CarRemindersContent(
             itemsIndexed(state.rows, key = { _, row -> row.category.id.value }) { index, row ->
                 CarRuleRowItem(
                     row = row,
-                    distanceUnit = state.distanceUnit,
                     shapes = cmSegmentedShape(index, state.rows.size),
                     enabled = !state.isSaving,
                     onClick = { onIntent(CarRemindersIntent.RowClicked(row.category.id)) }
@@ -152,7 +150,6 @@ internal fun CarRemindersContent(
     state.editor?.let { editor ->
         CarRuleEditor(
             editor = editor,
-            distanceUnit = state.distanceUnit,
             isSaving = state.isSaving,
             onIntent = onIntent,
             onSave = onSave
@@ -161,13 +158,7 @@ internal fun CarRemindersContent(
 }
 
 @Composable
-private fun CarRuleRowItem(
-    row: CarRuleRow,
-    distanceUnit: DistanceUnit,
-    shapes: ListItemShapes,
-    enabled: Boolean,
-    onClick: () -> Unit
-) {
+private fun CarRuleRowItem(row: CarRuleRow, shapes: ListItemShapes, enabled: Boolean, onClick: () -> Unit) {
     CmNavRow(
         onClick = onClick,
         shapes = shapes,
@@ -175,7 +166,7 @@ private fun CarRuleRowItem(
         supportingContent = if (row.mode == RuleMode.OFF) {
             null
         } else {
-            { Text(intervalSummary(row.effectiveRule, distanceUnit)) }
+            { Text(intervalSummary(row.effectiveRule)) }
         },
         trailingContent = {
             Text(
@@ -192,7 +183,6 @@ private fun CarRuleRowItem(
 @Composable
 private fun CarRuleEditor(
     editor: CarRuleEditorState,
-    distanceUnit: DistanceUnit,
     isSaving: Boolean,
     onIntent: (CarRemindersIntent) -> Unit,
     onSave: () -> Unit
@@ -201,7 +191,6 @@ private fun CarRuleEditor(
         title = editor.categoryName,
         intervalKm = editor.intervalKm,
         intervalMonths = editor.intervalMonths,
-        distanceUnit = distanceUnit,
         error = editor.error?.let { stringResource(it.toMessageRes()) },
         isSaving = isSaving,
         onIntervalKmChange = { onIntent(CarRemindersIntent.IntervalKmChanged(it)) },
