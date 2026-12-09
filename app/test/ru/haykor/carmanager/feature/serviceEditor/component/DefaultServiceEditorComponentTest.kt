@@ -29,11 +29,14 @@ import ru.haykor.carmanager.core.domain.fixtures.FakeReminderRuleRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeReminderScheduler
 import ru.haykor.carmanager.core.domain.fixtures.FakeServiceCategoryRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeServiceRecordRepository
+import ru.haykor.carmanager.core.domain.fixtures.FakeUserPreferencesRepository
 import ru.haykor.carmanager.core.domain.fixtures.aCar
 import ru.haykor.carmanager.core.domain.fixtures.aCategory
 import ru.haykor.carmanager.core.domain.fixtures.aRecord
 import ru.haykor.carmanager.core.domain.fixtures.clock
 import ru.haykor.carmanager.core.domain.fixtures.recordParser
+import ru.haykor.carmanager.core.domain.model.Currency
+import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.domain.model.EditorMode
 import ru.haykor.carmanager.core.domain.model.RecordField
 import ru.haykor.carmanager.core.domain.model.ReminderRule
@@ -95,6 +98,7 @@ class DefaultServiceEditorComponentTest {
     private val categoryRepository = FakeServiceCategoryRepository(listOf(category, otherCategory))
     private val photoRepository = FakePhotoRepository()
     private val reminderScheduler = FakeReminderScheduler()
+    private val preferencesRepository = FakeUserPreferencesRepository()
     private var closeCount: Int = 0
 
     @Before
@@ -802,6 +806,36 @@ class DefaultServiceEditorComponentTest {
         assertEquals(1, reminderScheduler.immediateChecks)
     }
 
+    @Test
+    fun `loads initial currency and observes live updates`() = runTest(dispatcher) {
+        preferencesRepository.emit(Currency.EUR)
+        val component = createComponent()
+
+        val initialState = component.state.value
+        assertIs<Form>(initialState)
+        assertEquals(Currency.EUR, initialState.currency)
+
+        preferencesRepository.emit(Currency.USD)
+        val updatedState = component.state.value
+        assertIs<Form>(updatedState)
+        assertEquals(Currency.USD, updatedState.currency)
+    }
+
+    @Test
+    fun `loads initial distance unit and observes live updates`() = runTest(dispatcher) {
+        preferencesRepository.emitDistanceUnit(DistanceUnit.MILES)
+        val component = createComponent()
+
+        val initialState = component.state.value
+        assertIs<Form>(initialState)
+        assertEquals(DistanceUnit.MILES, initialState.distanceUnit)
+
+        preferencesRepository.emitDistanceUnit(DistanceUnit.KILOMETERS)
+        val updatedState = component.state.value
+        assertIs<Form>(updatedState)
+        assertEquals(DistanceUnit.KILOMETERS, updatedState.distanceUnit)
+    }
+
     // endregion
 
     private fun expectedDueDate(date: Long, months: Int): Long {
@@ -832,6 +866,7 @@ class DefaultServiceEditorComponentTest {
         recordRepo = records,
         photoRepo = photoRepository,
         scheduler = reminderScheduler,
+        userPreferencesRepository = preferencesRepository,
         onOpenImage = {},
         onBack = { closeCount++ }
     )

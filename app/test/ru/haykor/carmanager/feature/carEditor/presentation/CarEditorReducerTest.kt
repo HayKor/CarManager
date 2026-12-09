@@ -5,6 +5,7 @@ import ru.haykor.carmanager.core.domain.fixtures.aCar
 import ru.haykor.carmanager.core.domain.mapper.toFormInput
 import ru.haykor.carmanager.core.domain.model.CarField
 import ru.haykor.carmanager.core.domain.model.CarFormInput
+import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.feature.carEditor.component.CarEditorMutation
 import ru.haykor.carmanager.feature.carEditor.component.CarEditorReducer
 import ru.haykor.carmanager.feature.carEditor.component.CarEditorState
@@ -22,7 +23,7 @@ class CarEditorReducerTest {
 
     @Test
     fun `new form is not dirty`() {
-        val state = CarEditorReducer.reduce(loading, CarEditorMutation.FormInputNew)
+        val state = CarEditorReducer.reduce(loading, CarEditorMutation.FormInputNew())
         assertIs<CarEditorState.Form>(state)
         assertFalse(state.isDirty)
     }
@@ -51,7 +52,7 @@ class CarEditorReducerTest {
 
     @Test
     fun `new form has isNew=true`() {
-        val state = CarEditorReducer.reduce(loading, CarEditorMutation.FormInputNew)
+        val state = CarEditorReducer.reduce(loading, CarEditorMutation.FormInputNew())
         assertIs<CarEditorState.Form>(state)
         assertTrue(state.isNew)
     }
@@ -82,5 +83,18 @@ class CarEditorReducerTest {
         assertIs<CarEditorState.Form>(state)
         assertEquals("BMW", state.currentInput.brand)
         assertEquals("Qashqai", state.currentInput.model)
+    }
+
+    @Test
+    fun `distance unit changed updates form distanceUnit and is ignored while loading`() {
+        val updated = CarEditorReducer.reduce(form, CarEditorMutation.DistanceUnitChanged(DistanceUnit.MILES))
+        assertIs<CarEditorState.Form>(updated)
+        assertEquals(DistanceUnit.MILES, updated.distanceUnit)
+
+        val stillLoading = CarEditorReducer.reduce(
+            loading,
+            CarEditorMutation.DistanceUnitChanged(DistanceUnit.MILES)
+        )
+        assertIs<CarEditorState.Loading>(stillLoading)
     }
 }

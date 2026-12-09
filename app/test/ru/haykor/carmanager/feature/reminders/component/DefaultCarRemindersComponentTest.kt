@@ -23,8 +23,10 @@ import ru.haykor.carmanager.core.domain.fixtures.FakeCarRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeReminderRuleRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeReminderScheduler
 import ru.haykor.carmanager.core.domain.fixtures.FakeServiceCategoryRepository
+import ru.haykor.carmanager.core.domain.fixtures.FakeUserPreferencesRepository
 import ru.haykor.carmanager.core.domain.fixtures.aCar
 import ru.haykor.carmanager.core.domain.fixtures.aCategory
+import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.domain.model.ReminderRule
 import ru.haykor.carmanager.core.domain.usecase.ClearCarReminderRuleUseCase
 import ru.haykor.carmanager.core.domain.usecase.SaveReminderRuleUseCase
@@ -45,6 +47,7 @@ class DefaultCarRemindersComponentTest {
     private val categoryRepository = FakeServiceCategoryRepository(categories)
     private val ruleRepository = FakeReminderRuleRepository()
     private val scheduler = FakeReminderScheduler()
+    private val preferencesRepository = FakeUserPreferencesRepository()
     private val saveRule = SaveReminderRuleUseCase(ruleRepository)
     private val clearCarRule = ClearCarReminderRuleUseCase(ruleRepository)
 
@@ -243,6 +246,15 @@ class DefaultCarRemindersComponentTest {
         assertNull(component.state.value.editor)
     }
 
+    @Test
+    fun `distance unit updates reactively from preferences`() = runTest(dispatcher) {
+        val component = createComponent()
+        assertEquals(DistanceUnit.KILOMETERS, component.state.value.distanceUnit)
+
+        preferencesRepository.emitDistanceUnit(DistanceUnit.MILES)
+        assertEquals(DistanceUnit.MILES, component.state.value.distanceUnit)
+    }
+
     private fun createComponent(onBack: () -> Unit = {}): CarRemindersComponent = DefaultCarRemindersComponent(
         componentContext = DefaultComponentContext(LifecycleRegistry()),
         carId = carId,
@@ -251,6 +263,7 @@ class DefaultCarRemindersComponentTest {
         ruleRepository = ruleRepository,
         categoryRepository = categoryRepository,
         carRepository = carRepository,
+        userPreferencesRepository = preferencesRepository,
         scheduler = scheduler,
         onBack = onBack
     )

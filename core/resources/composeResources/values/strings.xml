@@ -12,7 +12,9 @@
     <string name="delete">Delete</string>
     <string name="not_specified">Not specified</string>
     <string name="unit_km">km</string>
+    <string name="unit_mi">mi</string>
     <string name="mileage_km">%1$s km</string>
+    <string name="mileage_mi">%1$s mi</string>
 
     <!-- Garage -->
     <string name="title_garage">Garage</string>
@@ -53,6 +55,18 @@
     <string name="settings_section_categories">Categories</string>
     <string name="settings_categories">Service categories</string>
     <string name="settings_categories_description">Add, rename, or remove service categories</string>
+    <string name="settings_section_values">Values</string>
+    <string name="settings_currency">Currency</string>
+    <string name="settings_currency_dialog_title">Select currency</string>
+    <string name="currency_rub">Russian ruble</string>
+    <string name="currency_usd">US dollar</string>
+    <string name="currency_eur">Euro</string>
+    <string name="currency_uah">Ukrainian hryvnia</string>
+    <string name="currency_option">%1$s (%2$s)</string>
+    <string name="settings_distance_unit">Distance unit</string>
+    <string name="settings_distance_unit_description">Choose how mileage and intervals are displayed</string>
+    <string name="distance_unit_km">Kilometers</string>
+    <string name="distance_unit_mi">Miles</string>
     <string name="categories_title">Categories</string>
     <string name="categories_add">Add category</string>
     <string name="categories_add_dialog_title">New category</string>
@@ -68,6 +82,7 @@
     <string name="error_category_duplicate">A category with this name already exists</string>
     <string name="settings_edit_reminder_rule">Edit %1$s rule</string>
     <string name="settings_interval_km">%1$s km</string>
+    <string name="settings_interval_mi">%1$s mi</string>
     <string name="settings_interval_months">%1$d months</string>
     <string name="settings_interval_not_set">Not set</string>
     <string name="settings_interval_separator"> · </string>
@@ -75,6 +90,7 @@
     <string name="settings_notifications_off_description">Turn on notifications to receive service reminders</string>
     <string name="settings_open_notification_settings">Open settings</string>
     <string name="reminder_editor_km">Interval, km</string>
+    <string name="reminder_editor_mi">Interval, mi</string>
     <string name="reminder_editor_months">Interval, months</string>
     <string name="unit_months">months</string>
     <string name="error_reminder_interval_required">Set at least one interval</string>
@@ -107,13 +123,17 @@
     <string name="service_editor_section_next_due">Next time</string>
     <string name="service_editor_next_due_summary">From rule: %1$s</string>
     <string name="service_editor_next_due_km">Next time, km</string>
+    <string name="service_editor_next_due_mi">Next time, mi</string>
     <string name="service_editor_next_due_date">Next time date</string>
     <string name="service_editor_next_due_reset">Reset to rule</string>
     <string name="service_editor_next_due_no_rule">Set a reminder rule in Settings</string>
     <string name="error_next_due_before_record">Must be after the service record</string>
     <string name="error_mileage_between">Must be between %1$s and %2$s km</string>
+    <string name="error_mileage_between_mi">Must be between %1$s and %2$s mi</string>
     <string name="error_mileage_min">Must be at least %1$s km</string>
+    <string name="error_mileage_min_mi">Must be at least %1$s mi</string>
     <string name="error_mileage_max">Must be at most %1$s km</string>
+    <string name="error_mileage_max_mi">Must be at most %1$s mi</string>
     <string name="error_mileage_invalid">Invalid mileage</string>
 
     <!-- Car fields -->
@@ -135,6 +155,7 @@
     <string name="error_too_long">At most %1$d characters</string>
     <string name="error_invalid_year">Enter a valid year</string>
     <string name="error_invalid_mileage">Enter mileage in whole kilometers</string>
+    <string name="error_invalid_mileage_mi">Enter mileage in whole miles</string>
     <string name="error_invalid_price">Enter a non-negative whole amount</string>
     <string name="error_invalid_vin">17 letters and digits, no I, O or Q</string>
     <string name="error_invalid_plate">Format: %1$s</string>
@@ -182,8 +203,10 @@
     <string name="reminders_status_soon">Soon</string>
     <string name="reminders_status_overdue">Overdue</string>
     <string name="reminders_km_left">%1$s km left</string>
+    <string name="reminders_mi_left">%1$s mi left</string>
     <string name="reminders_days_left">%1$s days left</string>
     <string name="reminders_km_overdue">%1$s km overdue</string>
+    <string name="reminders_mi_overdue">%1$s mi overdue</string>
     <string name="reminders_days_overdue">%1$s days overdue</string>
     <string name="reminders_estimated">estimated</string>
     <string name="reminders_estimated_marker">≈ estimated</string>

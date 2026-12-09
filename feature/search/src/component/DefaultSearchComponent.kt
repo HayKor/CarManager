@@ -32,6 +32,7 @@ import ru.haykor.carmanager.core.domain.model.SearchFilters
 import ru.haykor.carmanager.core.domain.model.ServiceCategory
 import ru.haykor.carmanager.core.domain.repository.CarRepository
 import ru.haykor.carmanager.core.domain.repository.ServiceCategoryRepository
+import ru.haykor.carmanager.core.domain.repository.UserPreferencesRepository
 import ru.haykor.carmanager.core.domain.usecase.SearchCarsRecordsUseCase
 import ru.haykor.carmanager.core.presentation.component.createComponentScope
 import ru.haykor.carmanager.core.result.DataResult
@@ -45,6 +46,7 @@ class DefaultSearchComponent(
     private val searchCarsRecords: SearchCarsRecordsUseCase,
     private val carRepository: CarRepository,
     private val categoryRepository: ServiceCategoryRepository,
+    private val userPreferencesRepository: UserPreferencesRepository,
     private val clock: Clock,
     private val onOpenCar: (CarId) -> Unit,
     private val onOpenRecord: (ServiceRecordId) -> Unit
@@ -65,6 +67,8 @@ class DefaultSearchComponent(
     init {
         observeQuery()
         observeFilterOptions()
+        observeCurrency()
+        observeDistanceUnit()
     }
 
     override fun accept(intent: SearchIntent) = when (intent) {
@@ -175,6 +179,18 @@ class DefaultSearchComponent(
             .launchIn(scope)
     }
 
+    private fun observeCurrency() {
+        userPreferencesRepository.observeCurrency()
+            .onEach { reduce(SearchMutation.CurrencyChanged(it)) }
+            .launchIn(scope)
+    }
+
+    private fun observeDistanceUnit() {
+        userPreferencesRepository.observeDistanceUnit()
+            .onEach { reduce(SearchMutation.DistanceUnitChanged(it)) }
+            .launchIn(scope)
+    }
+
     private fun pruneDeletedCategories(categories: List<ServiceCategory>) {
         if (categories.isEmpty()) return
         val validIds = categories.mapTo(hashSetOf()) { it.id }
@@ -242,6 +258,7 @@ class DefaultSearchComponentFactory(
     private val searchCarsRecords: SearchCarsRecordsUseCase,
     private val carRepository: CarRepository,
     private val categoryRepository: ServiceCategoryRepository,
+    private val userPreferencesRepository: UserPreferencesRepository,
     private val clock: Clock
 ) : SearchComponent.Factory {
 
@@ -254,6 +271,7 @@ class DefaultSearchComponentFactory(
         searchCarsRecords = searchCarsRecords,
         carRepository = carRepository,
         categoryRepository = categoryRepository,
+        userPreferencesRepository = userPreferencesRepository,
         clock = clock,
         onOpenCar = onOpenCar,
         onOpenRecord = onOpenRecord

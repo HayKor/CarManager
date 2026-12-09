@@ -22,6 +22,7 @@ import ru.haykor.carmanager.core.domain.repository.CarRepository
 import ru.haykor.carmanager.core.domain.repository.ReminderRuleRepository
 import ru.haykor.carmanager.core.domain.repository.ReminderScheduler
 import ru.haykor.carmanager.core.domain.repository.ServiceCategoryRepository
+import ru.haykor.carmanager.core.domain.repository.UserPreferencesRepository
 import ru.haykor.carmanager.core.domain.usecase.ClearCarReminderRuleUseCase
 import ru.haykor.carmanager.core.domain.usecase.ReminderRuleTarget
 import ru.haykor.carmanager.core.domain.usecase.SaveReminderRuleUseCase
@@ -37,6 +38,7 @@ class DefaultCarRemindersComponent(
     private val ruleRepository: ReminderRuleRepository,
     private val categoryRepository: ServiceCategoryRepository,
     private val carRepository: CarRepository,
+    private val userPreferencesRepository: UserPreferencesRepository,
     private val scheduler: ReminderScheduler,
     private val onBack: () -> Unit
 ) : CarRemindersComponent,
@@ -55,6 +57,9 @@ class DefaultCarRemindersComponent(
 
     init {
         observe()
+        userPreferencesRepository.observeDistanceUnit()
+            .onEach { reduce(CarRemindersMutation.DistanceUnitChanged(it)) }
+            .launchIn(scope)
     }
 
     override fun accept(intent: CarRemindersIntent) {
@@ -163,6 +168,7 @@ class DefaultCarRemindersComponentFactory(
     private val ruleRepository: ReminderRuleRepository,
     private val categoryRepository: ServiceCategoryRepository,
     private val carRepository: CarRepository,
+    private val userPreferencesRepository: UserPreferencesRepository,
     private val scheduler: ReminderScheduler
 ) : CarRemindersComponent.Factory {
 
@@ -175,6 +181,7 @@ class DefaultCarRemindersComponentFactory(
             ruleRepository = ruleRepository,
             categoryRepository = categoryRepository,
             carRepository = carRepository,
+            userPreferencesRepository = userPreferencesRepository,
             scheduler = scheduler,
             onBack = onBack
         )

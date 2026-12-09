@@ -16,6 +16,7 @@ import ru.haykor.carmanager.core.domain.fixtures.FakeCarRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeReminderRuleRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeServiceCategoryRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeServiceRecordRepository
+import ru.haykor.carmanager.core.domain.fixtures.FakeUserPreferencesRepository
 import ru.haykor.carmanager.core.domain.fixtures.aCategory
 import ru.haykor.carmanager.core.domain.fixtures.clock
 import ru.haykor.carmanager.core.domain.usecase.ObserveGarageReminderLevelsUseCase
@@ -26,7 +27,9 @@ import ru.haykor.carmanager.feature.search.component.SearchComponent
 import ru.haykor.carmanager.feature.search.component.SearchIntent
 import ru.haykor.carmanager.feature.search.component.SearchState
 import ru.haykor.carmanager.feature.settings.component.SettingsComponent
+import ru.haykor.carmanager.feature.settings.component.SettingsEvent
 import ru.haykor.carmanager.feature.settings.component.SettingsIntent
+import ru.haykor.carmanager.feature.settings.component.SettingsState
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertSame
@@ -55,6 +58,7 @@ class DefaultMainComponentTest {
                             clock
                         ),
                         searchCars = SearchCarsUseCase(repository),
+                        userPreferencesRepository = FakeUserPreferencesRepository(),
                         onOpenCar = {},
                         onAddCar = {}
                     )
@@ -68,6 +72,8 @@ class DefaultMainComponentTest {
                 },
                 settings = {
                     object : SettingsComponent {
+                        override val state = MutableValue(SettingsState())
+                        override val events = emptyFlow<SettingsEvent>()
                         override fun accept(intent: SettingsIntent) = Unit
                     }
                 }

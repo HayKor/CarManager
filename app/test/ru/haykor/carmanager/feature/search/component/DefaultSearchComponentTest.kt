@@ -29,10 +29,13 @@ import ru.haykor.carmanager.core.domain.error.SearchError
 import ru.haykor.carmanager.core.domain.fixtures.FakeCarRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeSearchRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeServiceCategoryRepository
+import ru.haykor.carmanager.core.domain.fixtures.FakeUserPreferencesRepository
 import ru.haykor.carmanager.core.domain.fixtures.aCar
 import ru.haykor.carmanager.core.domain.fixtures.aCategory
 import ru.haykor.carmanager.core.domain.fixtures.clock
+import ru.haykor.carmanager.core.domain.model.Currency
 import ru.haykor.carmanager.core.domain.model.DateRange
+import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.domain.model.SearchFilters
 import ru.haykor.carmanager.core.domain.usecase.SearchCarsRecordsUseCase
 import ru.haykor.carmanager.feature.search.component.SearchState.Content
@@ -49,6 +52,7 @@ class DefaultSearchComponentTest {
     private val repository = FakeSearchRepository()
     private val carRepository = FakeCarRepository(emptyList())
     private val categoryRepository = FakeServiceCategoryRepository(emptyList())
+    private val preferencesRepository = FakeUserPreferencesRepository()
 
     @Before
     fun setUp() {
@@ -306,6 +310,28 @@ class DefaultSearchComponentTest {
         assertEquals(setOf(repair.id), repository.searches.last().filters.categories)
     }
 
+    @Test
+    fun `currency updates reactively from preferences`() = runTest(dispatcher) {
+        val component = createComponent()
+        assertEquals(Currency.RUB, component.state.value.currency)
+
+        preferencesRepository.emit(Currency.UAH)
+        runCurrent()
+
+        assertEquals(Currency.UAH, component.state.value.currency)
+    }
+
+    @Test
+    fun `distance unit updates reactively from preferences`() = runTest(dispatcher) {
+        val component = createComponent()
+        assertEquals(DistanceUnit.KILOMETERS, component.state.value.distanceUnit)
+
+        preferencesRepository.emitDistanceUnit(DistanceUnit.MILES)
+        runCurrent()
+
+        assertEquals(DistanceUnit.MILES, component.state.value.distanceUnit)
+    }
+
     private fun createComponent(
         carRepository: FakeCarRepository = this.carRepository,
         categoryRepository: FakeServiceCategoryRepository = this.categoryRepository,
@@ -316,6 +342,7 @@ class DefaultSearchComponentTest {
         searchCarsRecords = SearchCarsRecordsUseCase(repository),
         carRepository = carRepository,
         categoryRepository = categoryRepository,
+        userPreferencesRepository = preferencesRepository,
         clock = clock,
         onOpenCar = onOpenCar,
         onOpenRecord = onOpenRecord

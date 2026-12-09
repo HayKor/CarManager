@@ -6,6 +6,7 @@ import ru.haykor.carmanager.core.domain.error.DataError
 import ru.haykor.carmanager.core.domain.model.CarField
 import ru.haykor.carmanager.core.domain.model.CarFieldError
 import ru.haykor.carmanager.core.domain.model.CarFormInput
+import ru.haykor.carmanager.core.domain.model.DistanceUnit
 
 @Stable
 sealed interface CarEditorState {
@@ -18,7 +19,8 @@ sealed interface CarEditorState {
         val errors: Map<CarField, CarFieldError> = emptyMap(),
         val isSaving: Boolean = false,
         val isNew: Boolean = false,
-        val isExitDialogVisible: Boolean = false
+        val isExitDialogVisible: Boolean = false,
+        val distanceUnit: DistanceUnit = DistanceUnit.DEFAULT
     ) : CarEditorState {
 
         val isDirty: Boolean
@@ -44,8 +46,10 @@ sealed interface CarEditorEvent {
 }
 
 sealed interface CarEditorMutation {
-    data class FormInputLoaded(val input: CarFormInput) : CarEditorMutation
-    data object FormInputNew : CarEditorMutation
+    data class FormInputLoaded(val input: CarFormInput, val distanceUnit: DistanceUnit = DistanceUnit.DEFAULT) :
+        CarEditorMutation
+    data class FormInputNew(val distanceUnit: DistanceUnit = DistanceUnit.DEFAULT) : CarEditorMutation
+    data class DistanceUnitChanged(val unit: DistanceUnit) : CarEditorMutation
 
     data class FieldChanged(val field: CarField, val value: String) : CarEditorMutation
     data class FieldBlurred(val field: CarField) : CarEditorMutation
@@ -99,11 +103,19 @@ object CarEditorReducer {
         CarEditorMutation.SetNotFound -> CarEditorState.NotFound
 
         is CarEditorMutation.FormInputLoaded -> {
-            CarEditorState.Form(currentInput = mutation.input, initialInput = mutation.input)
+            CarEditorState.Form(
+                currentInput = mutation.input,
+                initialInput = mutation.input,
+                distanceUnit = mutation.distanceUnit
+            )
         }
 
-        CarEditorMutation.FormInputNew -> {
-            CarEditorState.Form(isNew = true)
+        is CarEditorMutation.FormInputNew -> {
+            CarEditorState.Form(isNew = true, distanceUnit = mutation.distanceUnit)
+        }
+
+        is CarEditorMutation.DistanceUnitChanged -> {
+            (state as? CarEditorState.Form)?.copy(distanceUnit = mutation.unit) ?: state
         }
 
         is CarEditorMutation.ErrorsUpdated -> {

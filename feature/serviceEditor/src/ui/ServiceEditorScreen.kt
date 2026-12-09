@@ -50,11 +50,18 @@ import ru.haykor.carmanager.core.presentation.coroutines.ObserveAsEvents
 import ru.haykor.carmanager.core.ui.CarCard
 import ru.haykor.carmanager.core.ui.CmZIndex
 import ru.haykor.carmanager.core.ui.aboveSharedElements
+import ru.haykor.carmanager.core.ui.invalidMileageErrorRes
+import ru.haykor.carmanager.core.ui.mileageBetweenErrorRes
+import ru.haykor.carmanager.core.ui.mileageMaxErrorRes
+import ru.haykor.carmanager.core.ui.mileageMinErrorRes
+import ru.haykor.carmanager.core.ui.mileageRes
+import ru.haykor.carmanager.core.ui.nextDueLabelRes
 import ru.haykor.carmanager.core.ui.sharedBounds
 import ru.haykor.carmanager.core.ui.sharedElement
 import ru.haykor.carmanager.core.ui.theme.AppTheme
 import ru.haykor.carmanager.core.ui.toUiText
 import ru.haykor.carmanager.core.ui.transitionAnimation
+import ru.haykor.carmanager.core.ui.unitRes
 import ru.haykor.carmanager.feature.serviceEditor.component.*
 import ru.haykor.carmanager.feature.serviceEditor.component.ServiceEditorState.Form
 import java.text.DateFormat
@@ -203,6 +210,7 @@ private fun ServiceEditorForm(form: Form, onIntent: (ServiceEditorIntent) -> Uni
             CmSectionHeader(stringResource(Res.string.service_editor_section_car))
             CarCard(
                 car = form.car,
+                distanceUnit = form.distanceUnit,
                 onClick = {},
                 shapes = cmSegmentedShape(0, 1)
             )
@@ -231,7 +239,7 @@ private fun ServiceEditorForm(form: Form, onIntent: (ServiceEditorIntent) -> Uni
                     value = input.atMileage,
                     form = form,
                     onIntent = onIntent,
-                    suffix = stringResource(Res.string.unit_km),
+                    suffix = stringResource(form.distanceUnit.unitRes()),
                     inputFilter = ::digitsOnly,
                     keyboardOptions = NumberKeyboard,
                     modifier = Modifier.weight(1f)
@@ -242,6 +250,7 @@ private fun ServiceEditorForm(form: Form, onIntent: (ServiceEditorIntent) -> Uni
                     form = form,
                     onIntent = onIntent,
                     hint = stringResource(Res.string.hint_optional),
+                    suffix = form.currency.symbol,
                     inputFilter = ::digitsOnly,
                     keyboardOptions = NumberKeyboard,
                     modifier = Modifier.weight(1f)
@@ -307,7 +316,7 @@ private fun NextDueSection(form: Form, onIntent: (ServiceEditorIntent) -> Unit, 
                 val dateFormat = remember(locale, zone) { SimpleDateFormat("d MMM", locale).apply { timeZone = zone } }
                 val summary = listOfNotNull(
                     nextDue.kmText.toLongOrNull()
-                        ?.let { stringResource(Res.string.mileage_km, numberFormat.format(it)) },
+                        ?.let { stringResource(form.distanceUnit.mileageRes(), numberFormat.format(it)) },
                     nextDue.date?.let { dateFormat.format(Date(it)) }
                 ).joinToString(" / ")
                 val chevronRotation by animateFloatAsState(
@@ -361,9 +370,10 @@ private fun NextDueSection(form: Form, onIntent: (ServiceEditorIntent) -> Unit, 
                                     onIntent(ServiceEditorIntent.FieldBlurred(RecordField.NEXT_DUE_KM))
                                 }
                             },
-                            label = stringResource(Res.string.service_editor_next_due_km),
-                            error = form.errors[RecordField.NEXT_DUE_KM]?.message(RecordField.NEXT_DUE_KM),
-                            suffix = stringResource(Res.string.unit_km),
+                            label = stringResource(form.distanceUnit.nextDueLabelRes()),
+                            error = form.errors[RecordField.NEXT_DUE_KM]
+                                ?.message(RecordField.NEXT_DUE_KM, form.distanceUnit),
+                            suffix = stringResource(form.distanceUnit.unitRes()),
                             enabled = !form.isBusy,
                             keyboardOptions = NumberKeyboard,
                             modifier = Modifier.fillMaxWidth()
@@ -561,8 +571,8 @@ private fun ServiceField(
         value = value,
         onValueChange = { onIntent(ServiceEditorIntent.FieldChanged(field, inputFilter(it))) },
         onFocusLost = { onIntent(ServiceEditorIntent.FieldBlurred(field)) },
-        label = field.label(),
-        error = form.errors[field]?.message(field),
+        label = field.label(form.distanceUnit),
+        error = form.errors[field]?.message(field, form.distanceUnit),
         hint = hint,
         suffix = suffix,
         singleLine = singleLine,
@@ -750,42 +760,46 @@ private val NoteKeyboard = KeyboardOptions(
 private fun digitsOnly(value: String): String = value.filter(Char::isDigit)
 
 @Composable
-private fun RecordField.label(): String = stringResource(
+private fun RecordField.label(distanceUnit: DistanceUnit): String = stringResource(
     when (this) {
         RecordField.AT_MILEAGE -> Res.string.field_mileage
         RecordField.NOTE -> Res.string.field_note
         RecordField.PRICE -> Res.string.service_editor_price
-        RecordField.NEXT_DUE_KM -> Res.string.service_editor_next_due_km
+        RecordField.NEXT_DUE_KM -> distanceUnit.nextDueLabelRes()
         RecordField.NEXT_DUE_DATE -> Res.string.service_editor_next_due_date
     }
 )
 
 @Composable
-private fun RecordFieldError.message(field: RecordField): String = when (this) {
+private fun RecordFieldError.message(field: RecordField, distanceUnit: DistanceUnit): String = when (this) {
     Required -> stringResource(Res.string.error_required)
 
     Invalid -> when (field) {
-        RecordField.AT_MILEAGE -> stringResource(Res.string.error_invalid_mileage)
+        RecordField.AT_MILEAGE -> stringResource(distanceUnit.invalidMileageErrorRes())
         RecordField.PRICE -> stringResource(Res.string.error_invalid_price)
         RecordField.NOTE -> stringResource(Res.string.error_invalid)
-        RecordField.NEXT_DUE_KM -> stringResource(Res.string.error_invalid_mileage)
+        RecordField.NEXT_DUE_KM -> stringResource(distanceUnit.invalidMileageErrorRes())
         RecordField.NEXT_DUE_DATE -> stringResource(Res.string.error_invalid)
     }
 
     is TooLong -> stringResource(Res.string.error_too_long, maxLength)
 
-    is MileageOutOfSequence -> toText()
+    is MileageOutOfSequence -> toText(distanceUnit)
 
     NextDueBeforeRecord -> stringResource(Res.string.error_next_due_before_record)
 }
 
 @Composable
-private fun MileageOutOfSequence.toText(): String {
+private fun MileageOutOfSequence.toText(distanceUnit: DistanceUnit): String {
     val nf = remember { NumberFormat.getIntegerInstance() }
     return when {
-        min != null && max != null -> stringResource(Res.string.error_mileage_between, nf.format(min), nf.format(max))
-        min != null -> stringResource(Res.string.error_mileage_min, nf.format(min))
-        max != null -> stringResource(Res.string.error_mileage_max, nf.format(max))
+        min != null && max != null ->
+            stringResource(distanceUnit.mileageBetweenErrorRes(), nf.format(min), nf.format(max))
+
+        min != null -> stringResource(distanceUnit.mileageMinErrorRes(), nf.format(min))
+
+        max != null -> stringResource(distanceUnit.mileageMaxErrorRes(), nf.format(max))
+
         else -> stringResource(Res.string.error_mileage_invalid)
     }
 }

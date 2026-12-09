@@ -24,6 +24,7 @@ import ru.haykor.carmanager.core.designsystem.cmAnimateItem
 import ru.haykor.carmanager.core.designsystem.cmSegmentedShape
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.model.Car
+import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.domain.model.ReminderLevel
 import ru.haykor.carmanager.core.ui.CarCard
 import ru.haykor.carmanager.core.ui.ScreenTransition
@@ -141,6 +142,7 @@ private fun GarageBody(
             is GarageBodyState.Cars -> GarageCarsList(
                 items = target.items,
                 reminderLevels = state.reminderLevels,
+                distanceUnit = state.distanceUnit,
                 padding = padding,
                 onIntent = onIntent
             )
@@ -152,6 +154,7 @@ private fun GarageBody(
 private fun GarageCarsList(
     items: List<Car>,
     reminderLevels: Map<CarId, ReminderLevel>,
+    distanceUnit: DistanceUnit,
     padding: PaddingValues,
     onIntent: (GarageIntent) -> Unit
 ) {
@@ -164,6 +167,7 @@ private fun GarageCarsList(
         itemsIndexed(items, key = { _, car -> car.id.value }) { index, car ->
             CarCard(
                 car = car,
+                distanceUnit = distanceUnit,
                 reminderLevel = reminderLevels[car.id],
                 shapes = cmSegmentedShape(index, items.size),
                 onClick = { onIntent(GarageIntent.CarClicked(car.id)) },

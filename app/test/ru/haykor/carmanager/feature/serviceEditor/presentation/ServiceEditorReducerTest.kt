@@ -5,6 +5,8 @@ import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.fixtures.aCar
 import ru.haykor.carmanager.core.domain.fixtures.aCategory
+import ru.haykor.carmanager.core.domain.model.Currency
+import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.domain.model.RecordField
 import ru.haykor.carmanager.core.domain.model.ServiceRecordFormInput
 import ru.haykor.carmanager.feature.serviceEditor.component.ServiceEditorMutation
@@ -166,5 +168,67 @@ class ServiceEditorReducerTest {
         assertIs<Form>(idle)
         assertFalse(idle.isImporting)
         assertFalse(idle.isBusy)
+    }
+
+    @Test
+    fun `initial form loaded sets currency and currency changed updates it`() {
+        val loaded = ServiceEditorReducer.reduce(
+            ServiceEditorState.Loading,
+            ServiceEditorMutation.InitialFormLoaded(
+                input = input,
+                car = aCar(id = carId),
+                categories = listOf(category),
+                currency = Currency.USD
+            )
+        )
+        assertIs<Form>(loaded)
+        assertEquals(Currency.USD, loaded.currency)
+
+        val updated = ServiceEditorReducer.reduce(
+            loaded,
+            ServiceEditorMutation.CurrencyChanged(Currency.UAH)
+        )
+        assertIs<Form>(updated)
+        assertEquals(Currency.UAH, updated.currency)
+    }
+
+    @Test
+    fun `currency changed while loading is ignored`() {
+        val state = ServiceEditorReducer.reduce(
+            ServiceEditorState.Loading,
+            ServiceEditorMutation.CurrencyChanged(Currency.EUR)
+        )
+        assertEquals(ServiceEditorState.Loading, state)
+    }
+
+    @Test
+    fun `initial form loaded sets distanceUnit and distanceUnit changed updates it`() {
+        val loaded = ServiceEditorReducer.reduce(
+            ServiceEditorState.Loading,
+            ServiceEditorMutation.InitialFormLoaded(
+                input = input,
+                car = aCar(id = carId),
+                categories = listOf(category),
+                distanceUnit = DistanceUnit.MILES
+            )
+        )
+        assertIs<Form>(loaded)
+        assertEquals(DistanceUnit.MILES, loaded.distanceUnit)
+
+        val updated = ServiceEditorReducer.reduce(
+            loaded,
+            ServiceEditorMutation.DistanceUnitChanged(DistanceUnit.KILOMETERS)
+        )
+        assertIs<Form>(updated)
+        assertEquals(DistanceUnit.KILOMETERS, updated.distanceUnit)
+    }
+
+    @Test
+    fun `distance unit changed while loading is ignored`() {
+        val state = ServiceEditorReducer.reduce(
+            ServiceEditorState.Loading,
+            ServiceEditorMutation.DistanceUnitChanged(DistanceUnit.MILES)
+        )
+        assertEquals(ServiceEditorState.Loading, state)
     }
 }

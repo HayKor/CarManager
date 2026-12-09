@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.error.ReminderRuleError
+import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.domain.model.ReminderRule
 import ru.haykor.carmanager.core.domain.model.ServiceCategory
 
@@ -15,7 +16,8 @@ data class CarRemindersState(
     val carTitle: String = "",
     val rows: List<CarRuleRow> = emptyList(),
     val editor: CarRuleEditorState? = null,
-    val isSaving: Boolean = false
+    val isSaving: Boolean = false,
+    val distanceUnit: DistanceUnit = DistanceUnit.DEFAULT
 )
 
 @Stable
@@ -65,6 +67,7 @@ sealed interface CarRemindersMutation {
     data object SaveStarted : CarRemindersMutation
     data object SaveSucceeded : CarRemindersMutation
     data class SaveFailed(val error: ReminderRuleError) : CarRemindersMutation
+    data class DistanceUnitChanged(val unit: DistanceUnit) : CarRemindersMutation
 }
 
 sealed interface CarRuleSavePlan {
@@ -178,6 +181,10 @@ object CarRemindersReducer {
 
         is CarRemindersMutation.SaveFailed -> {
             state.copy(isSaving = false, editor = state.editor?.copy(error = mutation.error))
+        }
+
+        is CarRemindersMutation.DistanceUnitChanged -> {
+            state.copy(distanceUnit = mutation.unit)
         }
     }
 

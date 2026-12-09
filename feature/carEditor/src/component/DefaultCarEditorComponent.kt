@@ -12,6 +12,8 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import ru.haykor.carmanager.core.domain.CarDraftParser
@@ -21,6 +23,7 @@ import ru.haykor.carmanager.core.domain.mapper.toFormInput
 import ru.haykor.carmanager.core.domain.model.CarDraft
 import ru.haykor.carmanager.core.domain.repository.CarRepository
 import ru.haykor.carmanager.core.domain.repository.ReminderScheduler
+import ru.haykor.carmanager.core.domain.repository.UserPreferencesRepository
 import ru.haykor.carmanager.core.presentation.component.createComponentScope
 import ru.haykor.carmanager.core.result.DataResult
 
@@ -30,6 +33,7 @@ class DefaultCarEditorComponent(
     private val carRepository: CarRepository,
     private val parser: CarDraftParser,
     private val scheduler: ReminderScheduler,
+    private val userPreferencesRepository: UserPreferencesRepository,
     private val onBack: () -> Unit
 ) : CarEditorComponent,
     ComponentContext by componentContext {
@@ -51,6 +55,7 @@ class DefaultCarEditorComponent(
 
     init {
         loadInitialForm()
+        observeDistanceUnit()
         backHandler.register(backCallback)
         lifecycle.doOnDestroy { backHandler.unregister(backCallback) }
     }
@@ -114,14 +119,21 @@ class DefaultCarEditorComponent(
     }
 
     private fun loadInitialForm() = scope.launch {
+        val distanceUnit = userPreferencesRepository.observeDistanceUnit().first()
         if (id == null) { // empty, so we create
-            reduce(CarEditorMutation.FormInputNew)
+            reduce(CarEditorMutation.FormInputNew(distanceUnit))
             return@launch
         }
 
         carRepository.observeCar(id).first()?.let { car ->
-            reduce(CarEditorMutation.FormInputLoaded(car.toFormInput()))
+            reduce(CarEditorMutation.FormInputLoaded(car.toFormInput(), distanceUnit))
         } ?: reduce(CarEditorMutation.SetNotFound)
+    }
+
+    private fun observeDistanceUnit() {
+        userPreferencesRepository.observeDistanceUnit()
+            .onEach { unit -> reduce(CarEditorMutation.DistanceUnitChanged(unit)) }
+            .launchIn(scope)
     }
 
     private fun trySaveCar() {
@@ -191,7 +203,8 @@ class DefaultCarEditorComponent(
 class DefaultCarEditorComponentFactory(
     private val carRepository: CarRepository,
     private val parser: CarDraftParser,
-    private val scheduler: ReminderScheduler
+    private val scheduler: ReminderScheduler,
+    private val userPreferencesRepository: UserPreferencesRepository
 ) : CarEditorComponent.Factory {
 
     override fun create(ctx: ComponentContext, id: CarId?, onBack: () -> Unit) = DefaultCarEditorComponent(
@@ -200,6 +213,7 @@ class DefaultCarEditorComponentFactory(
         carRepository = carRepository,
         parser = parser,
         scheduler = scheduler,
+        userPreferencesRepository = userPreferencesRepository,
         onBack = onBack
     )
 }
