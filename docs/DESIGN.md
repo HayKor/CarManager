@@ -1,0 +1,125 @@
+# Karyto — UI Design System & Conventions
+
+Reference guide for building and modifying Compose UI in Karyto.
+
+---
+
+## 1. Core Principles
+
+- **Material 3 Expressive:** All screens and `@Preview` composables MUST be wrapped in `AppTheme` (`MaterialExpressiveTheme` + `MotionScheme.expressive()`).
+- **Design System First:** Prefer primitives from `core/design-system` and `core/ui` over raw Material 3 widgets.
+- **No Hardcoded Strings:** All user-visible strings belong in `core/resources/composeResources/values/strings.xml` and are loaded via `stringResource(Res.string.*)` or `getString(...)`.
+- **Icons:** Use Compose vector drawables (`painterResource(Res.drawable.*)`) from `core/resources`, never `material-icons`.
+
+---
+
+## 2. Surface & Elevation Hierarchy
+
+| Layer | Surface / Color Role | Usage |
+| --- | --- | --- |
+| Screen canvas | `surface` / `background` | Top-level Scaffold background |
+| Grouped list rows & cards | `surfaceContainerHigh` | `CmNavRow`, `CmChoiceRow`, `CarCard`, `ServiceRecordRow` separated by `CmSegmentedGap` |
+| Editor form sections | `surfaceContainer` | `FormSection` containers (`MaterialTheme.shapes.extraLarge`, `padding(spacing.md)`, `spacedBy(spacing.sm)`), preceded by `CmSectionHeader` |
+| Nested controls | `surfaceContainer` inside `surfaceContainerHigh` (or vice versa) | Inactive `ToggleButton`s inside `CmChoiceRow`, tappable summary rows inside `FormSection` |
+| Primary summary hero | `primaryContainer` / `onPrimaryContainer` | `CarSummaryCard` |
+| Callout / note card | `tertiaryContainer` / `onTertiaryContainer` | `CarNoteCard` |
+| Semantic status chips | `reminderLevelColors(level)` | `ReminderStatusChip` |
+
+**Rules:**
+- **Never** place `HorizontalDivider` between segmented rows or cards. Use `CmSegmentedColumn` or `CmSegmentedGap` (`ListItemDefaults.SegmentedGap`) with segmented `ListItemShapes`.
+
+---
+
+## 3. Shapes, Spacing & Component Matrix
+
+### Spacing Tokens
+Always read `val spacing = LocalSpacing.current` in composables for paddings, gaps, and spacers:
+- `default` (`0.dp`), `xxs` (`4.dp`), `xs` (`8.dp`), `sm` (`12.dp`), `md` (`16.dp`), `lg` (`20.dp`), `xl` (`24.dp`), `xxl` (`32.dp`).
+- Component dimensions, strokes, radii, and icon sizes (e.g., `52.dp`, `20.dp`, `2.dp`) stay literal.
+
+### Use X, Not Y
+
+| Need | Use | Do Not Use |
+| --- | --- | --- |
+| Non-lazy grouped rows / stacked cards | `CmSegmentedColumn` | Manual `cmSegmentedShape(index, count)` + `CmSegmentedGap` |
+| Lazy grouped list items (`LazyColumn`) | `cmSegmentedShape(index, list.size)` (or `cmSegmentShape`) + `CmSegmentedGap` + stable `key` | Unshaped `Card`s or dividers |
+| 2–4 mutually exclusive options | `CmChoiceRow` (connected `ToggleButton` group with `ButtonGroupDefaults.connected*ButtonShapes()`) | `RadioButton` rows or dropdowns |
+| Multi-select / filter toggles | `CmFilterChip` | Custom toggle boxes |
+| Primary / action buttons | Expressive `Button(shapes = ButtonDefaults.shapes(), ...)` | Legacy unshaped buttons without `ButtonDefaults.shapes()` |
+| Empty-state CTA | `OutlinedButton` (or `TextButton` for `NotFound` back action) | Heavy filled primary CTA when secondary suffices |
+| Secondary / dialog actions | `TextButton` (destructive confirm text tinted `MaterialTheme.colorScheme.error`) | Unstyled destructive buttons |
+| Editable text inputs | `FormTextField` (handles errors, hints, real focus loss) | Raw `OutlinedTextField` / `TextField` |
+| Read-only picker triggers | `OutlinedTextField(readOnly = true, shape = MaterialTheme.shapes.medium)` (`ExposedDropdownMenuBox`, date trigger) | Editable text fields or custom unstyled boxes |
+| Date / range picking | `CmDatePickerDialog` / `CmDateRangePickerDialog` | Platform Android date dialogs |
+
+---
+
+## 4. Motion & Animation Rules (Mandatory)
+
+- **Lazy Lists:** Every item inside a `LazyColumn` MUST apply `.cmAnimateItem()` (from `core/design-system/src/LazyItemAnimations.kt`) alongside a stable `key`.
+- **Conditional UI Visibility:** Avoid abrupt `if (visible) { ... }` popping for expandable sections, inline banners, secondary controls, or FAB show/hide. Wrap them in `AnimatedVisibility` with at least a fade:
+  - Vertical panels: `enter = expandVertically(expandFrom = Alignment.Top) + fadeIn()`, `exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()`.
+  - Floating / inline controls: `fadeIn()` / `fadeOut()` (or scale + fade).
+- **State-to-State Content Swaps** (e.g., Loading / Empty / List): Use `AnimatedContent` with `fadeIn(ScreenTransition.springSpec) togetherWith fadeOut(ScreenTransition.springSpec)` and a stable `contentKey`.
+- **Expressive `MotionScheme` Specs:**
+  - Spatial motion (rotation, expansion, flips, movement): `MaterialTheme.motionScheme.fastSpatialSpec()` or `defaultSpatialSpec()`.
+  - Visual effects (color, alpha, tint): `MaterialTheme.motionScheme.fastEffectsSpec()` or `defaultEffectsSpec()`.
+- **Shared Transitions & `LookaheadScope`:** Use `sharedBounds` / `sharedElement` + `aboveSharedElements(CmZIndex.FAB / SHARED)` + `transitionAnimation()`. Never animate layout `padding` inside `SharedTransitionLayout`; animate `Modifier.width` inside `BoxWithConstraints` instead (see `SearchBar.kt`).
+
+---
+
+## 5. Screen Anatomy & Layout Conventions
+
+- **Standard horizontal screen margin:** `spacing.md` (`16.dp`).
+- **Editor Screens** (`CarEditor`, `ServiceEditor`, `BundleEditor`):
+  - `TopAppBar` with `TopAppBarDefaults.pinnedScrollBehavior()`, `Res.drawable.chevron_left` back button, and `Res.drawable.delete` icon action in edit mode.
+  - Scrollable `Column` structured with `CmSectionHeader` + `FormSection` (`surfaceContainer`, `MaterialTheme.shapes.extraLarge`).
+  - **Sticky bottom Save bar** (`Scaffold.bottomBar`): `Surface(tonalElevation = 3.dp)` containing one full-width expressive `Button` (`shapes = ButtonDefaults.shapes()`, `ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight)`, `.navigationBarsPadding().imePadding()`, `.padding(horizontal = spacing.md, vertical = spacing.sm).height(52.dp)`), enabled when `!isBusy && isDirty`, showing a `20.dp` `CircularProgressIndicator` (`strokeWidth = 2.dp`) while busy.
+  - Guard dirty back navigation with `UnsavedChangesDialog`.
+- **Detail Screens** (`CarScreen`):
+  - `MediumTopAppBar` with `TopAppBarDefaults.exitUntilCollapsedScrollBehavior()`, primary edit action + overflow `DropdownMenu` (`Res.drawable.more_vert`, destructive option tinted `MaterialTheme.colorScheme.error`).
+  - Batch selection mode animates TopAppBar container colors (`fastEffectsSpec()`) to `surfaceContainerHighest` with `close` and `delete` actions.
+- **Top-Level Tab Screens:**
+  - `Garage` uses `TopAppBar` (`enterAlwaysScrollBehavior()`) + `SearchBar` + `FloatingActionButton`.
+  - `Settings` uses `statusBarsPadding()` + scrollable `CmSectionHeader` and `CmSegmentedColumn` sections.
+- **FAB Clearance:** Scrollable lists on screens with a FAB or `ExtendedFloatingActionButton` MUST ensure sufficient bottom `contentPadding` so the last row is never permanently obscured.
+
+---
+
+## 6. Modals: `AlertDialog` vs. `ModalBottomSheet` vs. Full Screen
+
+Follow Google Material 3 guidelines when choosing a surface:
+
+- **`AlertDialog`** — Urgent interruptions, explicit confirmations, or compact single-decision prompts:
+  - Destructive confirmations (`DeleteDialog`, `DeleteRecordsDialog`)
+  - Unsaved changes or data conflict resolution (`UnsavedChangesDialog`, mileage mismatch)
+  - Single-field quick edit (`MileageEditDialog`) or short single-choice text list (`<= 5` plain options, e.g., `CurrencyPickerDialog`)
+  - Date pickers (`CmDatePickerDialog`, `CmDateRangePickerDialog`)
+- **`ModalBottomSheet`** — Lightweight, thumb-reachable contextual panels that keep underlying screen context visible:
+  - Multi-option action pickers with icons/descriptions (e.g., choosing attachment source: Photo vs. PDF, or Create Record vs. Create Bundle)
+  - Filter/sort panels combining multiple controls (chips, date ranges, toggles)
+  - Rich or longer selection lists (`5+` items or items with subtitles/icons)
+- **Full Decompose Screen** — Multi-field forms, deep browsing/editing flows, or any flow requiring independent back-stack retention and unsaved-changes protection.
+
+---
+
+## 7. States & Feedback Patterns
+
+- **Loading:** For fast local Room reads, render `Unit` to avoid brief spinner flicker; show `CircularProgressIndicator` only for genuinely slow or blocking operations.
+- **Empty / NotFound:** Centered `Column` with `padding(spacing.xxl)`, `titleLarge` message, optional `bodyMedium` (`onSurfaceVariant`) description, and optional `OutlinedButton` / `TextButton` action.
+- **Validation & One-Shot Events:**
+  - Inline field validation errors belong in `FormTextField(error = ...)`.
+  - Transient errors (storage, delete, import, missing PDF viewer) flow via `Channel<Event>` + `ObserveAsEvents` to `Toast` (`getString(error.toUiText())`); never store transient events in `State`.
+
+---
+
+## 8. Previews & UI Review Checklist
+
+Every screen and shared UI component SHOULD include `@Preview` composables wrapping `Content(fakeState, {})` inside `AppTheme` (never instantiate Decompose components or repositories in previews).
+
+Before finishing any UI change, verify:
+1. Segmented groups (`CmSegmentedColumn` or `cmSegmentedShape` + `CmSegmentedGap`) are used instead of dividers.
+2. All layout spacing/padding uses `LocalSpacing.current`.
+3. `LazyColumn` items use `.cmAnimateItem()` + stable `key`, and conditional UI uses `AnimatedVisibility` (with fade) / `AnimatedContent`.
+4. Editors use the sticky bottom Save bar (`SaveBar`) and `FormTextField`.
+5. Zero hardcoded user-visible strings or `material-icons` imports exist.
