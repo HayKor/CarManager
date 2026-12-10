@@ -2,6 +2,7 @@ package ru.haykor.carmanager.feature.car.ui
 
 import android.content.res.Configuration
 import android.widget.Toast
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -36,6 +37,7 @@ import ru.haykor.carmanager.core.designsystem.CmSegmentedGap
 import ru.haykor.carmanager.core.designsystem.FormTextField
 import ru.haykor.carmanager.core.designsystem.LicensePlate
 import ru.haykor.carmanager.core.designsystem.LocalSpacing
+import ru.haykor.carmanager.core.designsystem.cmAnimateItem
 import ru.haykor.carmanager.core.designsystem.cmSegmentShape
 import ru.haykor.carmanager.core.designsystem.cmSegmentedShape
 import ru.haykor.carmanager.core.domain.CarId
@@ -54,12 +56,17 @@ import ru.haykor.carmanager.core.ui.*
 import ru.haykor.carmanager.core.ui.theme.AppTheme
 import ru.haykor.carmanager.core.ui.theme.reminderLevelColors
 import ru.haykor.carmanager.feature.car.component.*
+import ru.haykor.carmanager.feature.car.component.selection.DeleteRecordsState
+import ru.haykor.carmanager.feature.car.component.selection.RecordSelectionEvent
+import ru.haykor.carmanager.feature.car.component.selection.RecordSelectionIntent
+import ru.haykor.carmanager.feature.car.component.selection.RecordSelectionState
 import kotlin.math.absoluteValue
 
 // region composables
 @Composable
 fun CarScreen(component: CarComponent, modifier: Modifier = Modifier) {
     val state by component.state.subscribeAsState()
+    val selectionState by component.recordSelection.state.subscribeAsState()
 
     val context = LocalContext.current
     ObserveAsEvents(component.events) { event ->
@@ -69,111 +76,60 @@ fun CarScreen(component: CarComponent, modifier: Modifier = Modifier) {
         }
         Toast.makeText(context, getString(error.toUiText()), Toast.LENGTH_LONG).show()
     }
+    ObserveAsEvents(component.recordSelection.events) { event ->
+        when (event) {
+            is RecordSelectionEvent.DeleteFailed -> {
+                Toast.makeText(context, getString(event.error.toUiText()), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     CarContent(
         carId = component.id,
         state = state,
+        selectionState = selectionState,
         onIntent = component::accept,
+        onSelectionIntent = component.recordSelection::accept,
         modifier = modifier
     )
 }
 
 @Composable
-internal fun CarContent(carId: CarId, state: CarState, onIntent: (CarIntent) -> Unit, modifier: Modifier = Modifier) {
+internal fun CarContent(
+    carId: CarId,
+    state: CarState,
+    onIntent: (CarIntent) -> Unit,
+    modifier: Modifier = Modifier,
+    selectionState: RecordSelectionState = RecordSelectionState(),
+    onSelectionIntent: (RecordSelectionIntent) -> Unit = {}
+) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
         topBar = {
-            MediumTopAppBar(
-                title = {
-                    Text(
-                        text =
-                            (state.carSection as? CarSection.Loaded)?.car?.title
-                                ?: stringResource(Res.string.car_info_title),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = { onIntent(CarIntent.BackClicked) }) {
-                        Icon(
-                            painter = painterResource(Res.drawable.chevron_left),
-                            contentDescription = stringResource(Res.string.go_back)
-                        )
-                    }
-                },
-                actions = {
-                    if (state.carSection is CarSection.Loaded) {
-                        IconButton(onClick = { onIntent(CarIntent.EditCarClicked) }) {
-                            Icon(
-                                painter = painterResource(Res.drawable.edit),
-                                contentDescription = stringResource(Res.string.description_edit)
-                            )
-                        }
-                        var expanded by remember { mutableStateOf(false) }
-                        IconButton(onClick = { expanded = true }) {
-                            Icon(
-                                painter = painterResource(Res.drawable.more_vert),
-                                contentDescription = "Show more options"
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = expanded,
-                            onDismissRequest = { expanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                onClick = {
-                                    expanded = false
-                                    onIntent(CarIntent.ReminderRulesClicked)
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        painter = painterResource(Res.drawable.calendar_month),
-                                        contentDescription = null
-                                    )
-                                },
-                                text = {
-                                    Text(stringResource(Res.string.settings_section_reminders))
-                                }
-                            )
-                            DropdownMenuItem(
-                                onClick = {
-                                    expanded = false
-                                    onIntent(CarIntent.DeleteClicked)
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        painter = painterResource(Res.drawable.delete),
-                                        tint = MaterialTheme.colorScheme.error,
-                                        contentDescription = null
-                                    )
-                                },
-                                text = {
-                                    Text(
-                                        text = stringResource(Res.string.delete),
-                                        color = MaterialTheme.colorScheme.error
-                                    )
-                                }
-                            )
-                        }
-                    }
-                },
-                scrollBehavior = scrollBehavior
+            CarTopBar(
+                carSection = state.carSection,
+                selectionState = selectionState,
+                scrollBehavior = scrollBehavior,
+                onIntent = onIntent,
+                onSelectionIntent = onSelectionIntent
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { onIntent(CarIntent.CreateRecordClicked) },
-                text = { Text("Record") },
-                icon = {
-                    Icon(
-                        painterResource(Res.drawable.plus),
-                        contentDescription = null
-                    )
-                },
-                modifier = Modifier
-                    .aboveSharedElements(CmZIndex.FAB)
-                    .transitionAnimation()
-            )
+            if (!selectionState.isSelectionMode && !selectionState.isDeleting) {
+                ExtendedFloatingActionButton(
+                    onClick = { onIntent(CarIntent.CreateRecordClicked) },
+                    text = { Text("Record") },
+                    icon = {
+                        Icon(
+                            painterResource(Res.drawable.plus),
+                            contentDescription = null
+                        )
+                    },
+                    modifier = Modifier
+                        .aboveSharedElements(CmZIndex.FAB)
+                        .transitionAnimation()
+                )
+            }
         },
         modifier = modifier
             .sharedBounds(key = carId.value)
@@ -192,7 +148,9 @@ internal fun CarContent(carId: CarId, state: CarState, onIntent: (CarIntent) -> 
             is CarSection.Loaded -> CarDetails(
                 car = carSection.car,
                 state = state,
+                selectionState = selectionState,
                 onIntent = onIntent,
+                onSelectionIntent = onSelectionIntent,
                 modifier = Modifier.padding(innerPadding)
             )
         }
@@ -200,13 +158,164 @@ internal fun CarContent(carId: CarId, state: CarState, onIntent: (CarIntent) -> 
 }
 
 @Composable
-private fun CarDetails(car: Car, state: CarState, onIntent: (CarIntent) -> Unit, modifier: Modifier = Modifier) {
+private fun CarTopBar(
+    carSection: CarSection,
+    selectionState: RecordSelectionState,
+    scrollBehavior: TopAppBarScrollBehavior,
+    onIntent: (CarIntent) -> Unit,
+    onSelectionIntent: (RecordSelectionIntent) -> Unit
+) {
+    val showSelectionBar = selectionState.isSelectionMode || selectionState.isDeleting
+    val defaultTopBarColors = TopAppBarDefaults.topAppBarColors()
+    val containerColor by animateColorAsState(
+        targetValue = if (showSelectionBar) {
+            MaterialTheme.colorScheme.surfaceContainerHighest
+        } else {
+            defaultTopBarColors.containerColor
+        },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "CarTopBarContainerColor"
+    )
+    val scrolledContainerColor by animateColorAsState(
+        targetValue = if (showSelectionBar) {
+            MaterialTheme.colorScheme.surfaceContainerHighest
+        } else {
+            defaultTopBarColors.scrolledContainerColor
+        },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "CarTopBarScrolledContainerColor"
+    )
+
+    MediumTopAppBar(
+        colors = defaultTopBarColors.copy(
+            containerColor = containerColor,
+            scrolledContainerColor = scrolledContainerColor
+        ),
+        title = {
+            val titleText = if (showSelectionBar) {
+                stringResource(Res.string.selection_count, selectionState.selectedCount)
+            } else {
+                (carSection as? CarSection.Loaded)?.car?.title
+                    ?: stringResource(Res.string.car_info_title)
+            }
+            Text(
+                text = titleText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        navigationIcon = {
+            if (showSelectionBar) {
+                IconButton(
+                    onClick = { onSelectionIntent(RecordSelectionIntent.ClearSelectionClicked) },
+                    enabled = !selectionState.isDeleting
+                ) {
+                    Icon(
+                        painter = painterResource(Res.drawable.close),
+                        contentDescription = stringResource(Res.string.selection_clear)
+                    )
+                }
+            } else {
+                IconButton(onClick = { onIntent(CarIntent.BackClicked) }) {
+                    Icon(
+                        painter = painterResource(Res.drawable.chevron_left),
+                        contentDescription = stringResource(Res.string.go_back)
+                    )
+                }
+            }
+        },
+        actions = {
+            if (showSelectionBar) {
+                IconButton(
+                    onClick = { onSelectionIntent(RecordSelectionIntent.DeleteClicked) },
+                    enabled = !selectionState.isDeleting
+                ) {
+                    Icon(
+                        painter = painterResource(Res.drawable.delete),
+                        contentDescription = stringResource(Res.string.delete)
+                    )
+                }
+            } else if (carSection is CarSection.Loaded) {
+                IconButton(onClick = { onIntent(CarIntent.EditCarClicked) }) {
+                    Icon(
+                        painter = painterResource(Res.drawable.edit),
+                        contentDescription = stringResource(Res.string.description_edit)
+                    )
+                }
+                var expanded by remember { mutableStateOf(false) }
+                IconButton(onClick = { expanded = true }) {
+                    Icon(
+                        painter = painterResource(Res.drawable.more_vert),
+                        contentDescription = "Show more options"
+                    )
+                }
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false }
+                ) {
+                    DropdownMenuItem(
+                        onClick = {
+                            expanded = false
+                            onIntent(CarIntent.ReminderRulesClicked)
+                        },
+                        leadingIcon = {
+                            Icon(
+                                painter = painterResource(Res.drawable.calendar_month),
+                                contentDescription = null
+                            )
+                        },
+                        text = {
+                            Text(stringResource(Res.string.settings_section_reminders))
+                        }
+                    )
+                    DropdownMenuItem(
+                        onClick = {
+                            expanded = false
+                            onIntent(CarIntent.DeleteClicked)
+                        },
+                        leadingIcon = {
+                            Icon(
+                                painter = painterResource(Res.drawable.delete),
+                                tint = MaterialTheme.colorScheme.error,
+                                contentDescription = null
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = stringResource(Res.string.delete),
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    )
+                }
+            }
+        },
+        scrollBehavior = scrollBehavior
+    )
+}
+
+@Composable
+private fun CarDetails(
+    car: Car,
+    state: CarState,
+    selectionState: RecordSelectionState,
+    onIntent: (CarIntent) -> Unit,
+    onSelectionIntent: (RecordSelectionIntent) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val spacing = LocalSpacing.current
     DeleteDialog(
         isShow = state.isShowDialog,
         onDismiss = { onIntent(CarIntent.DeleteDismissed) },
         onConfirm = { onIntent(CarIntent.DeleteConfirmed) }
     )
+    if (selectionState.isConfirmingDelete && selectionState.selectedCount > 0) {
+        DeleteRecordsDialog(
+            selectedCount = selectionState.selectedCount,
+            onDismiss = { onSelectionIntent(RecordSelectionIntent.DeleteDismissed) },
+            onConfirm = { onSelectionIntent(RecordSelectionIntent.DeleteConfirmed) }
+        )
+    }
     MileageEditDialog(
         dialog = state.mileageDialog,
         onValueChange = { onIntent(CarIntent.MileageChanged(it)) },
@@ -223,6 +332,7 @@ private fun CarDetails(car: Car, state: CarState, onIntent: (CarIntent) -> Unit,
                     CarSummaryCard(
                         car = car,
                         shape = shape,
+                        mileageEditEnabled = !selectionState.isDeleting,
                         onEditMileage = { onIntent(CarIntent.UpdateMileageClicked) }
                     )
                 }
@@ -241,16 +351,19 @@ private fun CarDetails(car: Car, state: CarState, onIntent: (CarIntent) -> Unit,
             item(key = "details") { CarDetailsCard(car) }
         }
 
-        remindersDetails(state, onIntent)
+        remindersDetails(state, isDeleting = selectionState.isDeleting, onIntent = onIntent)
 
         recordsDetails(
             recordsSection = state.recordsSection,
-            onRecordClick = { onIntent(CarIntent.RecordClicked(it)) }
+            selectedIds = selectionState.selectedIds,
+            isSelectionMode = selectionState.isSelectionMode,
+            onRecordClick = { onSelectionIntent(RecordSelectionIntent.RecordClicked(it)) },
+            onRecordLongClick = { onSelectionIntent(RecordSelectionIntent.RecordLongClicked(it)) }
         )
     }
 }
 
-private fun LazyListScope.remindersDetails(state: CarState, onIntent: (CarIntent) -> Unit) {
+private fun LazyListScope.remindersDetails(state: CarState, isDeleting: Boolean, onIntent: (CarIntent) -> Unit) {
     val loaded = state.remindersSection as? RemindersSection.Loaded ?: return
     if (loaded.items.isEmpty()) return
 
@@ -263,7 +376,10 @@ private fun LazyListScope.remindersDetails(state: CarState, onIntent: (CarIntent
                 text = stringResource(Res.string.settings_section_reminders),
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = { onIntent(CarIntent.ReminderRulesClicked) }) {
+            TextButton(
+                onClick = { onIntent(CarIntent.ReminderRulesClicked) },
+                enabled = !isDeleting
+            ) {
                 Text(stringResource(Res.string.reminders_edit_rules))
             }
         }
@@ -292,7 +408,7 @@ private fun LazyListScope.remindersDetails(state: CarState, onIntent: (CarIntent
                 } else {
                     TextButton(
                         onClick = { onIntent(CarIntent.SnoozeClicked) },
-                        enabled = !state.isSnoozing
+                        enabled = !state.isSnoozing && !isDeleting
                     ) {
                         Text(stringResource(Res.string.reminders_snooze))
                     }
@@ -389,7 +505,13 @@ private fun reminderLevelLabel(level: ReminderLevel): String = stringResource(
     }
 )
 
-fun LazyListScope.recordsDetails(recordsSection: RecordsSection, onRecordClick: (ServiceRecordId) -> Unit) {
+fun LazyListScope.recordsDetails(
+    recordsSection: RecordsSection,
+    selectedIds: Set<ServiceRecordId>,
+    isSelectionMode: Boolean,
+    onRecordClick: (ServiceRecordId) -> Unit,
+    onRecordLongClick: (ServiceRecordId) -> Unit
+) {
     item(key = "history_header") { CmSectionHeader(stringResource(Res.string.car_section_service_history)) }
 
     when (recordsSection) {
@@ -398,13 +520,18 @@ fun LazyListScope.recordsDetails(recordsSection: RecordsSection, onRecordClick: 
                 item(key = "history_empty") { ServiceHistoryEmpty() }
             } else {
                 itemsIndexed(recordsSection.records, key = { _, record -> record.record.id.value }) { index, record ->
+                    val recordId = record.record.id
                     ServiceRecordRow(
                         record = record,
                         shapes = cmSegmentedShape(index, recordsSection.records.size),
-                        onClick = { onRecordClick(record.record.id) },
+                        selected = recordId in selectedIds,
+                        isSelectionMode = isSelectionMode,
+                        onClick = { onRecordClick(recordId) },
+                        onLongClick = { onRecordLongClick(recordId) },
                         modifier = Modifier
-                            .sharedBounds(key = record.record.id.value)
+                            .sharedBounds(key = recordId.value)
                             .padding(bottom = CmSegmentedGap)
+                            .cmAnimateItem()
                     )
                 }
             }
@@ -497,7 +624,13 @@ private val MileageKeyboard = KeyboardOptions(
 )
 
 @Composable
-private fun CarSummaryCard(car: Car, shape: Shape, onEditMileage: () -> Unit, modifier: Modifier = Modifier) {
+private fun CarSummaryCard(
+    car: Car,
+    shape: Shape,
+    onEditMileage: () -> Unit,
+    modifier: Modifier = Modifier,
+    mileageEditEnabled: Boolean = true
+) {
     val spacing = LocalSpacing.current
     val distanceUnit = LocalFormatSettings.current.distanceUnit
     Card(
@@ -525,7 +658,10 @@ private fun CarSummaryCard(car: Car, shape: Shape, onEditMileage: () -> Unit, mo
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
-                IconButton(onClick = onEditMileage) {
+                IconButton(
+                    onClick = onEditMileage,
+                    enabled = mileageEditEnabled
+                ) {
                     Icon(
                         painter = painterResource(Res.drawable.edit),
                         contentDescription = stringResource(Res.string.reminders_update_mileage_title)
@@ -812,6 +948,38 @@ private fun CarContentMileageDialogPreview() = AppTheme {
         state = CarState(
             carSection = CarSection.Loaded(previewCar),
             mileageDialog = MileageDialog.Editing(previewCar.mileage.toString(), error = true)
+        ),
+        onIntent = {}
+    )
+}
+
+@Preview(name = "Selection mode", showBackground = true)
+@Preview(name = "Selection mode · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun CarContentSelectionPreview() = AppTheme {
+    CarContent(
+        carId = previewCar.id,
+        state = CarState(
+            carSection = CarSection.Loaded(previewCar),
+            recordsSection = RecordsSection.Loaded(listOf(previewRecord, previewRecordOther))
+        ),
+        selectionState = RecordSelectionState(selectedIds = setOf(previewRecord.record.id)),
+        onIntent = {}
+    )
+}
+
+@Preview(name = "Delete records dialog", showBackground = true)
+@Composable
+private fun CarContentDeleteRecordsDialogPreview() = AppTheme {
+    CarContent(
+        carId = previewCar.id,
+        state = CarState(
+            carSection = CarSection.Loaded(previewCar),
+            recordsSection = RecordsSection.Loaded(listOf(previewRecord, previewRecordOther))
+        ),
+        selectionState = RecordSelectionState(
+            selectedIds = setOf(previewRecord.record.id, previewRecordOther.record.id),
+            deleteState = DeleteRecordsState.Confirming
         ),
         onIntent = {}
     )

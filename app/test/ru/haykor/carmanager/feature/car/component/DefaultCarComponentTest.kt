@@ -24,8 +24,10 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import ru.haykor.carmanager.core.domain.CarId
+import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.error.DataError
 import ru.haykor.carmanager.core.domain.fixtures.FakeCarRepository
+import ru.haykor.carmanager.core.domain.fixtures.FakePhotoRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeReminderRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeReminderRuleRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeReminderScheduler
@@ -41,9 +43,12 @@ import ru.haykor.carmanager.core.domain.model.ReminderRule
 import ru.haykor.carmanager.core.domain.repository.CarReminderSnoozer
 import ru.haykor.carmanager.core.domain.repository.ReminderRepository
 import ru.haykor.carmanager.core.domain.usecase.DeleteCarUseCase
+import ru.haykor.carmanager.core.domain.usecase.DeleteServiceRecordsUseCase
 import ru.haykor.carmanager.core.domain.usecase.ObserveCarRemindersUseCase
 import ru.haykor.carmanager.core.domain.usecase.UpdateCarMileageUseCase
 import ru.haykor.carmanager.core.result.DataResult
+import ru.haykor.carmanager.feature.car.component.selection.DefaultRecordSelectionComponentFactory
+import ru.haykor.carmanager.feature.car.component.selection.RecordSelectionIntent
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -412,11 +417,79 @@ class DefaultCarComponentTest {
         assertEquals(1, calls)
     }
 
+    @Test
+    fun `recordSelection delegates clicks outside selection mode to onOpenRecord`() = runTest(dispatcher) {
+        val opened = mutableListOf<ServiceRecordId>()
+        val component = createComponent(onOpenRecord = { opened += it })
+
+        component.recordSelection.accept(RecordSelectionIntent.RecordClicked(defaultRecord.id))
+
+        assertEquals(listOf(defaultRecord.id), opened)
+    }
+
+    @Test
+    fun `deleting selected record updates recordsSection and exits selection mode`() = runTest(dispatcher) {
+        val component = createComponent()
+
+        component.recordSelection.accept(RecordSelectionIntent.RecordLongClicked(defaultRecord.id))
+        component.recordSelection.accept(RecordSelectionIntent.DeleteClicked)
+        component.recordSelection.accept(RecordSelectionIntent.DeleteConfirmed)
+
+        val recordsSection = assertIs<RecordsSection.Loaded>(component.state.value.recordsSection)
+        assertTrue(recordsSection.records.isEmpty())
+        assertFalse(component.recordSelection.state.value.isSelectionMode)
+    }
+
+    @Test
+    fun `car becoming NotFound clears active record selection`() = runTest(dispatcher) {
+        val component = createComponent()
+        component.recordSelection.accept(RecordSelectionIntent.RecordLongClicked(defaultRecord.id))
+        assertTrue(component.recordSelection.state.value.isSelectionMode)
+
+        carRepository.delete(defaultCar.id)
+
+        assertIs<CarSection.NotFound>(component.state.value.carSection)
+        assertFalse(component.recordSelection.state.value.isSelectionMode)
+    }
+
+    @Test
+    fun `car intents work in selection mode but are ignored while deleting records`() = runTest(dispatcher) {
+        var reminderRulesCalls = 0
+        val gate = CompletableDeferred<Unit>()
+        recordRepository.deleteGate = gate
+        val component = createComponent(onOpenReminderRules = { reminderRulesCalls++ })
+
+        component.recordSelection.accept(RecordSelectionIntent.RecordLongClicked(defaultRecord.id))
+        assertTrue(component.recordSelection.state.value.isSelectionMode)
+
+        component.accept(CarIntent.ReminderRulesClicked)
+        assertEquals(1, reminderRulesCalls)
+
+        component.recordSelection.accept(RecordSelectionIntent.DeleteClicked)
+        component.recordSelection.accept(RecordSelectionIntent.DeleteConfirmed)
+        assertTrue(component.recordSelection.state.value.isDeleting)
+
+        component.accept(CarIntent.BackClicked)
+        component.accept(CarIntent.ReminderRulesClicked)
+        component.accept(CarIntent.UpdateMileageClicked)
+
+        assertEquals(0, closeCount)
+        assertEquals(1, reminderRulesCalls)
+        assertEquals(MileageDialog.Hidden, component.state.value.mileageDialog)
+
+        gate.complete(Unit)
+        assertFalse(component.recordSelection.state.value.isDeleting)
+
+        component.accept(CarIntent.ReminderRulesClicked)
+        assertEquals(2, reminderRulesCalls)
+    }
+
     private fun reminderLevel(component: CarComponent): ReminderLevel =
         assertIs<RemindersSection.Loaded>(component.state.value.remindersSection).items.single().level
 
     private fun createComponent(
         repository: ReminderRepository = reminderRepository,
+        onOpenRecord: (ServiceRecordId) -> Unit = {},
         onOpenReminderRules: () -> Unit = {}
     ) = DefaultCarComponent(
         componentContext = DefaultComponentContext(lifecycle),
@@ -435,10 +508,13 @@ class DefaultCarComponentTest {
         reminderRepository = repository,
         reminderSnoozer = snoozer,
         clock = componentClock,
+        recordSelectionFactory = DefaultRecordSelectionComponentFactory(
+            DeleteServiceRecordsUseCase(recordRepository, FakePhotoRepository(), scheduler)
+        ),
         id = defaultCar.id,
         onBack = { closeCount++ },
         onOpenEdit = {},
-        onOpenRecord = {},
+        onOpenRecord = onOpenRecord,
         onOpenCreateRecord = {},
         onOpenReminderRules = onOpenReminderRules
     )

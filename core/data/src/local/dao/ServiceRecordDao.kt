@@ -29,6 +29,23 @@ abstract class ServiceRecordDao {
     @Query("DELETE FROM service_records WHERE id = :id")
     abstract suspend fun delete(id: ServiceRecordId)
 
+    @Query("SELECT photoUri FROM service_records WHERE id IN (:ids) AND photoUri IS NOT NULL")
+    abstract suspend fun getPhotoUrisByIds(ids: List<ServiceRecordId>): List<String>
+
+    @Query("DELETE FROM service_records WHERE id IN (:ids)")
+    abstract suspend fun deleteByIdsChunk(ids: List<ServiceRecordId>)
+
+    @Transaction
+    open suspend fun deleteByIds(ids: Collection<ServiceRecordId>): List<String> {
+        if (ids.isEmpty()) return emptyList()
+        val photoUris = mutableListOf<String>()
+        ids.chunked(DELETE_CHUNK_SIZE).forEach { chunk ->
+            photoUris += getPhotoUrisByIds(chunk)
+            deleteByIdsChunk(chunk)
+        }
+        return photoUris
+    }
+
     @Query("UPDATE cars SET mileage = :mileage, mileageUpdatedAt = :mileageAt WHERE id = :carId")
     abstract suspend fun setCarMileage(carId: CarId, mileage: Long, mileageAt: Long): Int
 
@@ -95,4 +112,8 @@ abstract class ServiceRecordDao {
 
     @Query("SELECT * FROM service_records")
     abstract suspend fun getAll(): List<ServiceRecordEntity>
+
+    private companion object {
+        const val DELETE_CHUNK_SIZE = 500
+    }
 }

@@ -44,6 +44,10 @@ class DefaultServiceRecordRepository(private val recordDao: ServiceRecordDao, pr
         recordDao.delete(id)
     }
 
+    override suspend fun deleteAll(ids: Set<ServiceRecordId>): DataResult<List<String>, DataError> = safeCall {
+        recordDao.deleteByIds(ids)
+    }
+
     override suspend fun createWithMileage(
         draft: ServiceRecordDraft,
         newCarMileage: Long?,

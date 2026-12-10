@@ -56,41 +56,84 @@ fun CmNavRow(
     modifier: Modifier = Modifier,
     shapes: ListItemShapes = ListItemDefaults.shapes(),
     enabled: Boolean = true,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
     leadingContent: (@Composable () -> Unit)? = null,
     supportingContent: (@Composable () -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = null, // shown before the chevron
     showChevron: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val spacing = LocalSpacing.current
     SegmentedListItem(
         onClick = onClick,
         shapes = shapes,
-        colors = ListItemDefaults.segmentedColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-        ),
+        colors = cmNavRowColors(),
         verticalAlignment = Alignment.CenterVertically,
         enabled = enabled,
+        onLongClick = onLongClick,
+        onLongClickLabel = onLongClickLabel,
         modifier = modifier.fillMaxWidth(),
         leadingContent = leadingContent,
         supportingContent = supportingContent,
-        trailingContent =
-            if (trailingContent != null || showChevron) {
-                {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(spacing.xs)
-                    ) {
-                        trailingContent?.invoke()
-                        if (showChevron) CmChevron()
-                    }
-                }
-            } else {
-                null
-            },
+        trailingContent = cmNavRowTrailingContent(trailingContent, showChevron),
         content = content
     )
+}
+
+/* A selectable navigation row with optional long-click support */
+@Composable
+fun CmNavRow(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    shapes: ListItemShapes = ListItemDefaults.shapes(),
+    enabled: Boolean = true,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
+    leadingContent: (@Composable () -> Unit)? = null,
+    supportingContent: (@Composable () -> Unit)? = null,
+    trailingContent: (@Composable () -> Unit)? = null, // shown before the chevron
+    showChevron: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    SegmentedListItem(
+        checked = selected,
+        onCheckedChange = { onClick() },
+        shapes = shapes,
+        colors = cmNavRowColors(),
+        verticalAlignment = Alignment.CenterVertically,
+        enabled = enabled,
+        onLongClick = onLongClick,
+        onLongClickLabel = onLongClickLabel,
+        modifier = modifier.fillMaxWidth(),
+        leadingContent = leadingContent,
+        supportingContent = supportingContent,
+        trailingContent = cmNavRowTrailingContent(trailingContent, showChevron),
+        content = content
+    )
+}
+
+@Composable
+private fun cmNavRowColors(): ListItemColors = ListItemDefaults.segmentedColors(
+    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+)
+
+private fun cmNavRowTrailingContent(
+    trailingContent: (@Composable () -> Unit)?,
+    showChevron: Boolean
+): (@Composable () -> Unit)? {
+    if (trailingContent == null && !showChevron) return null
+    return {
+        val spacing = LocalSpacing.current
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+        ) {
+            trailingContent?.invoke()
+            if (showChevron) CmChevron()
+        }
+    }
 }
 
 @Composable
