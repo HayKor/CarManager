@@ -11,9 +11,7 @@
 
 ## Domain Glossary
 
-- **Bundle:** A grouped service visit (e.g., TO-60 or a single repair shop visit) linking one or more `ServiceRecord`s under a shared `carId`, `date`, `atMileage`, optional `title`, optional `note`, optional lump-sum price override, and shared attachments. Standalone `ServiceRecord`s (`bundleId = null`) remain first-class.
-- **Preset** *(Phase 2)*: A reusable template of service categories (e.g., "Standard TO") that pre-fills a new Bundle in one tap.
-- **Attachment:** An image or PDF document (receipt, work order / заказ-наряд) attached to either a standalone `ServiceRecord` or a `ServiceBundle`.
+All Karyto domain terms are defined in [GLOSSARY.md](GLOSSARY.md).
 
 ---
 
