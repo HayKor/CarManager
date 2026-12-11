@@ -11,7 +11,7 @@ import ru.haykor.carmanager.core.result.EmptyResult
 interface CarRepository {
     suspend fun create(draft: CarDraft): DataResult<CarId, DataError>
     suspend fun update(id: CarId, draft: CarDraft): EmptyResult<DataError>
-    suspend fun delete(id: CarId): EmptyResult<DataError>
+    suspend fun delete(id: CarId): DataResult<List<String>, DataError>
     suspend fun updateMileage(id: CarId, mileage: Long): EmptyResult<DataError>
 
     fun observeCars(): Flow<List<Car>>

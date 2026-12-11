@@ -17,7 +17,7 @@ data class ServiceRecordFormInput(
     val price: String = "",
     val categoryId: ServiceCategoryId,
     val note: String = "",
-    val photoUri: String? = null,
+    val attachments: List<Attachment> = emptyList(),
     val date: Long,
     val nextDueKm: String = "",
     val nextDueDate: Long? = null

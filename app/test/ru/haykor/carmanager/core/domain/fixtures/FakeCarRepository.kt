@@ -23,6 +23,7 @@ internal class FakeCarRepository(initial: List<Car>) : CarRepository {
     val updated = mutableListOf<Pair<CarId, CarDraft>>()
     val updatedMileages = mutableListOf<Pair<CarId, Long>>()
     val deleted = mutableListOf<CarId>()
+    var deleteAttachmentPaths: Map<CarId, List<String>> = emptyMap()
     val searchedQueries = mutableListOf<String>()
     var observeCarsCalls = 0
         private set
@@ -53,13 +54,18 @@ internal class FakeCarRepository(initial: List<Car>) : CarRepository {
         return DataResult.Success(Unit)
     }
 
-    override suspend fun delete(id: CarId): EmptyResult<DataError> {
+    override suspend fun delete(id: CarId): DataResult<List<String>, DataError> {
         deleted.add(id)
         deleteGate?.await()
         deleteError?.let { return DataResult.Failure(it) }
 
+        val car = cars.value[id]
+        val paths = buildList {
+            car?.photoUri?.let(::add)
+            addAll(deleteAttachmentPaths[id].orEmpty())
+        }
         cars.update { it - id }
-        return DataResult.Success(Unit)
+        return DataResult.Success(paths)
     }
 
     override suspend fun updateMileage(id: CarId, mileage: Long): EmptyResult<DataError> {

@@ -44,7 +44,9 @@ class ServiceRecordDraftParser {
                 price = normalized.price.toLongOrNull(),
                 categoryId = normalized.categoryId,
                 note = normalized.note.ifEmpty { null },
-                photoUri = normalized.photoUri,
+                attachments = normalized.attachments.mapIndexed { index, attachment ->
+                    attachment.copy(sortOrder = index)
+                },
                 date = normalized.date,
                 nextDueKm = normalized.nextDueKm.toLongOrNull(),
                 nextDueDate = normalized.nextDueDate
