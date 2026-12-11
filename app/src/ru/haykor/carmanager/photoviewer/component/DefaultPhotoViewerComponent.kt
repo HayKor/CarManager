@@ -6,14 +6,15 @@ import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import ru.haykor.carmanager.core.domain.repository.PhotoRepository
+import ru.haykor.carmanager.core.domain.repository.AttachmentRepository
 import ru.haykor.carmanager.core.presentation.component.createComponentScope
 import ru.haykor.carmanager.core.result.DataResult
 
 class DefaultPhotoViewerComponent(
     componentContext: ComponentContext,
-    private val photoRepository: PhotoRepository,
-    override val photoPath: String,
+    private val attachmentRepository: AttachmentRepository,
+    override val paths: List<String>,
+    override val initialIndex: Int,
     private val onBack: () -> Unit
 ) : PhotoViewerComponent,
     ComponentContext by componentContext {
@@ -23,16 +24,12 @@ class DefaultPhotoViewerComponent(
     private val _events = Channel<PhotoViewerEvent>(Channel.BUFFERED)
     override val events = _events.receiveAsFlow()
 
-    override fun save() {
+    override fun save(index: Int) {
+        val path = paths.getOrNull(index) ?: return
         scope.launch {
-            when (val result = photoRepository.saveToGallery(photoPath)) {
-                is DataResult.Success -> {
-                    _events.send(PhotoViewerEvent.ImageSaved)
-                }
-
-                is DataResult.Failure -> {
-                    _events.send(PhotoViewerEvent.ImageSaveFailed)
-                }
+            when (attachmentRepository.saveImageToGallery(path)) {
+                is DataResult.Success -> _events.send(PhotoViewerEvent.ImageSaved)
+                is DataResult.Failure -> _events.send(PhotoViewerEvent.ImageSaveFailed)
             }
         }
     }
@@ -41,12 +38,18 @@ class DefaultPhotoViewerComponent(
 }
 
 @ContributesBinding(AppScope::class)
-class DefaultPhotoViewerFactory(private val photoRepository: PhotoRepository) : PhotoViewerComponent.Factory {
-    override fun create(ctx: ComponentContext, photoPath: String, onBack: () -> Unit): PhotoViewerComponent =
-        DefaultPhotoViewerComponent(
-            componentContext = ctx,
-            photoRepository = photoRepository,
-            photoPath = photoPath,
-            onBack = onBack
-        )
+class DefaultPhotoViewerFactory(private val attachmentRepository: AttachmentRepository) :
+    PhotoViewerComponent.Factory {
+    override fun create(
+        ctx: ComponentContext,
+        paths: List<String>,
+        initialIndex: Int,
+        onBack: () -> Unit
+    ): PhotoViewerComponent = DefaultPhotoViewerComponent(
+        componentContext = ctx,
+        attachmentRepository = attachmentRepository,
+        paths = paths,
+        initialIndex = initialIndex,
+        onBack = onBack
+    )
 }

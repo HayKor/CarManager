@@ -16,11 +16,13 @@ import com.arkivanov.decompose.extensions.compose.experimental.stack.animation.*
 import com.arkivanov.decompose.extensions.compose.stack.animation.predictiveback.androidPredictiveBackAnimatableV2
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import io.github.vinceglb.filekit.coil.addPlatformFileSupport
+import ru.haykor.carmanager.core.domain.model.BundleEditorMode
 import ru.haykor.carmanager.core.domain.model.EditorMode
 import ru.haykor.carmanager.core.ui.LocalAnimatedVisibilityScope
 import ru.haykor.carmanager.core.ui.LocalFormatSettings
 import ru.haykor.carmanager.core.ui.LocalSharedTransitionScope
 import ru.haykor.carmanager.core.ui.ScreenTransition
+import ru.haykor.carmanager.feature.bundleEditor.ui.BundleEditorScreen
 import ru.haykor.carmanager.feature.car.ui.CarScreen
 import ru.haykor.carmanager.feature.carEditor.ui.CarEditorScreen
 import ru.haykor.carmanager.feature.categories.ui.CategoriesScreen
@@ -93,8 +95,22 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
 
                                 // end RecordEditor new
 
+                                // BundleEditor new
+                                childInstance is RootComponent.Child.BundleEditor &&
+                                    childInstance.component.editorMode is BundleEditorMode.Create
+                                -> slide(orientation = Orientation.Vertical) +
+                                    fadeTransition()
+
+                                otherChildInstance is RootComponent.Child.BundleEditor &&
+                                    otherChildInstance.component.editorMode is BundleEditorMode.Create
+                                -> fadeTransition()
+
+                                // end BundleEditor new
+
                                 childInstance is RootComponent.Child.ServiceEditor ||
-                                    otherChildInstance is RootComponent.Child.ServiceEditor
+                                    otherChildInstance is RootComponent.Child.ServiceEditor ||
+                                    childInstance is RootComponent.Child.BundleEditor ||
+                                    otherChildInstance is RootComponent.Child.BundleEditor
                                 -> fadeTransition()
 
                                 else -> fadeTransition()
@@ -131,6 +147,10 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
 
                             is RootComponent.Child.ServiceEditor -> {
                                 ServiceEditorScreen(child.component)
+                            }
+
+                            is RootComponent.Child.BundleEditor -> {
+                                BundleEditorScreen(child.component)
                             }
 
                             is RootComponent.Child.PhotoViewer -> {

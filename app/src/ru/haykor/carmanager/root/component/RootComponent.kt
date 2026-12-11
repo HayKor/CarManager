@@ -6,6 +6,7 @@ import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.backhandler.BackHandlerOwner
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.model.FormatSettings
+import ru.haykor.carmanager.feature.bundleEditor.component.BundleEditorComponent
 import ru.haykor.carmanager.feature.car.component.CarComponent
 import ru.haykor.carmanager.feature.carEditor.component.CarEditorComponent
 import ru.haykor.carmanager.feature.categories.component.CategoriesComponent
@@ -28,10 +29,10 @@ interface RootComponent : BackHandlerOwner {
         data class Car(val component: CarComponent) : Child
         data class CarEditor(val component: CarEditorComponent) : Child
         data class ServiceEditor(val component: ServiceEditorComponent) : Child
+        data class BundleEditor(val component: BundleEditorComponent) : Child
         data class CarReminders(val component: CarRemindersComponent) : Child
         data class ReminderRules(val component: RemindersSettingsComponent) : Child
         data class Categories(val component: CategoriesComponent) : Child
-
         data class PhotoViewer(val component: PhotoViewerComponent) : Child
     }
 
