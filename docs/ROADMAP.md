@@ -70,19 +70,22 @@ All Karyto domain terms are defined in [GLOSSARY.md](GLOSSARY.md).
 
 **Promotion rule:** Build a new component private inside the first feature that needs it; promote it to `core/design-system` (generic UI) or `core/ui` (domain-aware UI) once a second screen needs it, and document it in `docs/DESIGN.md` only after it exists in code.
 
-| Component | Target Module | Purpose | Introduced With |
+| Component | Target Module | Purpose | Status / Introduced With |
 | --- | --- | --- | --- |
-| `CmSaveBar` | `core/design-system` | Promote sticky bottom save bar shared by all editors | `service-bundles-and-attachments` |
-| `CmFormSection` | `core/design-system` | Promote `CmSectionHeader` + `surfaceContainer` `extraLarge` form card | `service-bundles-and-attachments` |
-| `CmSwitchRow` | `core/design-system` | Segmented row with trailing `Switch` | `service-bundles-and-attachments` / `fuel-tracking` |
-| `CmActionSheet` | `core/design-system` | `ModalBottomSheet` wrapper laying out actions via `CmSegmentedColumn` | `service-bundles-and-attachments` / `pdf-excel-export` |
-| `CmExpandableSection` | `core/design-system` | Reusable rotating-chevron + `AnimatedVisibility` collapsible block | `service-bundles-and-attachments` |
-| `AttachmentStrip` | `core/ui` | Multi-image & PDF attachment strip | `service-bundles-and-attachments` |
-| `CmEmptyState` | `core/design-system` | Standardized centered empty / not-found state block | `cost-analytics` / Phase 1–2 |
-| `CmMetricTile` | `core/design-system` | Expressive KPI / stat card for spend, cost/km, and L/100km | `cost-analytics` / `fuel-tracking` |
-| `CmProBadge` & `ProUpsellSheet` | `core/ui` | Pro indicator pill + Annual/Lifetime upgrade sheet | `rustore-pro-paywall` |
-| `CmCopyableRow` | `core/design-system` | Segmented row with 1-tap copy + feedback for VIN & part numbers | `car-parts-specs` |
-| `CmFabMenu` | `core/design-system` | Expressive `FloatingActionButtonMenu` for multi-create actions | `fuel-tracking` / `car` screen |
+| `CmSaveBar` | `core/design-system` | Sticky bottom save bar shared by all editors | Promoted (`service-bundles-and-attachments`) |
+| `CmFormSection` | `core/design-system` | `CmSectionHeader` + `surfaceContainer` `extraLarge` form card | Promoted (`service-bundles-and-attachments`) |
+| `CmActionSheet` | `core/design-system` | `ModalBottomSheet` wrapper laying out actions via `CmSegmentedColumn` | Promoted (`service-bundles-and-attachments`) |
+| `CmExpandableSection` | `core/design-system` | Reusable rotating-chevron + `AnimatedVisibility` collapsible block | Promoted (`service-bundles-and-attachments`) |
+| `CmDatePickerField` | `core/design-system` | Read-only date field backed by `CmDatePickerDialog` | Promoted (`service-bundles-and-attachments`) |
+| `CmDropdownField` | `core/design-system` | Generic exposed dropdown menu field | Promoted (`service-bundles-and-attachments`) |
+| `CmEditorTopAppBar` | `core/design-system` | Pinned editor top bar with back navigation and optional delete action | Promoted (`service-bundles-and-attachments`) |
+| `CmEmptyState` & `CmCenteredLoading` | `core/design-system` | Standardized centered empty / not-found and loading blocks | Promoted (`service-bundles-and-attachments`) |
+| `AttachmentStrip` | `core/ui` | Multi-image & PDF attachment strip + `rememberAttachmentPickers` | Promoted (`service-bundles-and-attachments`) |
+| `CmSwitchRow` | `core/design-system` | Segmented row with trailing `Switch` | Planned (`fuel-tracking`) |
+| `CmMetricTile` | `core/design-system` | Expressive KPI / stat card for spend, cost/km, and L/100km | Planned (`cost-analytics` / `fuel-tracking`) |
+| `CmProBadge` & `ProUpsellSheet` | `core/ui` | Pro indicator pill + Annual/Lifetime upgrade sheet | Planned (`rustore-pro-paywall`) |
+| `CmCopyableRow` | `core/design-system` | Segmented row with 1-tap copy + feedback for VIN & part numbers | Planned (`car-parts-specs`) |
+| `CmFabMenu` | `core/design-system` | Expressive `FloatingActionButtonMenu` for multi-create actions | Planned (`fuel-tracking` / `car` screen) |
 
 ---
 

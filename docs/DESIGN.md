@@ -19,8 +19,8 @@ Reference guide for building and modifying Compose UI in Karyto.
 | --- | --- | --- |
 | Screen canvas | `surface` / `background` | Top-level Scaffold background |
 | Grouped list rows & cards | `surfaceContainerHigh` | `CmNavRow`, `CmChoiceRow`, `CarCard`, `ServiceRecordRow` separated by `CmSegmentedGap` |
-| Editor form sections | `surfaceContainer` | `FormSection` containers (`MaterialTheme.shapes.extraLarge`, `padding(spacing.md)`, `spacedBy(spacing.sm)`), preceded by `CmSectionHeader` |
-| Nested controls | `surfaceContainer` inside `surfaceContainerHigh` (or vice versa) | Inactive `ToggleButton`s inside `CmChoiceRow`, tappable summary rows inside `FormSection` |
+| Editor form sections | `surfaceContainer` | `CmFormSection` containers (`MaterialTheme.shapes.extraLarge`, `padding(spacing.md)`, `spacedBy(spacing.sm)`), preceded by `CmSectionHeader` |
+| Nested controls | `surfaceContainer` inside `surfaceContainerHigh` (or vice versa) | Inactive `ToggleButton`s inside `CmChoiceRow`, tappable summary rows inside `CmExpandableSection` |
 | Primary summary hero | `primaryContainer` / `onPrimaryContainer` | `CarSummaryCard` |
 | Callout / note card | `tertiaryContainer` / `onTertiaryContainer` | `CarNoteCard` |
 | Semantic status chips | `reminderLevelColors(level)` | `ReminderStatusChip` |
@@ -48,9 +48,12 @@ Always read `val spacing = LocalSpacing.current` in composables for paddings, ga
 | Primary / action buttons | Expressive `Button(shapes = ButtonDefaults.shapes(), ...)` | Legacy unshaped buttons without `ButtonDefaults.shapes()` |
 | Empty-state CTA | `OutlinedButton` (or `TextButton` for `NotFound` back action) | Heavy filled primary CTA when secondary suffices |
 | Secondary / dialog actions | `TextButton` (destructive confirm text tinted `MaterialTheme.colorScheme.error`) | Unstyled destructive buttons |
-| Editable text inputs | `FormTextField` (handles errors, hints, real focus loss) | Raw `OutlinedTextField` / `TextField` |
-| Read-only picker triggers | `OutlinedTextField(readOnly = true, shape = MaterialTheme.shapes.medium)` (`ExposedDropdownMenuBox`, date trigger) | Editable text fields or custom unstyled boxes |
-| Date / range picking | `CmDatePickerDialog` / `CmDateRangePickerDialog` | Platform Android date dialogs |
+| Editable text inputs | `FormTextField` + `CmKeyboardOptions` / `digitsOnly()` | Raw `OutlinedTextField` / `TextField` or per-screen `KeyboardOptions` |
+| Read-only dropdown pickers | `CmDropdownField` (domain wrapper: `CategoryPicker` in `core/ui`) | Duplicated `ExposedDropdownMenuBox` + `OutlinedTextField` |
+| Date / range picking | `CmDatePickerField` (`CmDatePickerDialog` / `CmDateRangePickerDialog`) | Platform Android date dialogs or custom date field wrappers |
+| Collapsible form panels | `CmExpandableSection` (domain wrapper: `NextDuePanel` in `core/ui`) | Hand-rolled rotating chevron + `AnimatedVisibility` |
+| Selection-flippable list avatars | `CmFlippableAvatar` (`core/ui`) | Duplicated `rotationY` + checkmark flip boxes |
+| Contextual action sheets | `CmActionSheet` | Hand-rolled `ModalBottomSheet` + `CmSegmentedColumn` |
 
 ---
 
@@ -58,7 +61,9 @@ Always read `val spacing = LocalSpacing.current` in composables for paddings, ga
 
 - **Lazy Lists:** Every item inside a `LazyColumn` MUST apply `.cmAnimateItem()` (from `core/design-system/src/LazyItemAnimations.kt`) alongside a stable `key`.
 - **Conditional UI Visibility:** Avoid abrupt `if (visible) { ... }` popping for expandable sections, inline banners, secondary controls, or FAB show/hide. Wrap them in `AnimatedVisibility` with at least a fade:
-  - Vertical panels: `enter = expandVertically(expandFrom = Alignment.Top) + fadeIn()`, `exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()`.
+  - Vertical panels: use `CmMotion.ExpandVertical` (`expandVertically(expandFrom = Alignment.Top) + fadeIn()`) and `CmMotion.CollapseVertical` (`shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()`).
+  - Rotating chevrons: use `CmRotatingChevron` (`CmMotion.CHEVRON_COLLAPSED_DEGREES` / `CmMotion.CHEVRON_EXPANDED_DEGREES`).
+  - Selection avatar flips: use `CmFlippableAvatar` (`CmMotion.AVATAR_FLIP_DEGREES` / `AVATAR_FLIP_MIDPOINT_DEGREES` / `AVATAR_FLIP_CAMERA_DISTANCE_FACTOR`).
   - Floating / inline controls: `fadeIn()` / `fadeOut()` (or scale + fade).
 - **State-to-State Content Swaps** (e.g., Loading / Empty / List): Use `AnimatedContent` with `fadeIn(ScreenTransition.springSpec) togetherWith fadeOut(ScreenTransition.springSpec)` and a stable `contentKey`.
 - **Expressive `MotionScheme` Specs:**
@@ -72,10 +77,10 @@ Always read `val spacing = LocalSpacing.current` in composables for paddings, ga
 
 - **Standard horizontal screen margin:** `spacing.md` (`16.dp`).
 - **Editor Screens** (`CarEditor`, `ServiceEditor`, `BundleEditor`):
-  - `TopAppBar` with `TopAppBarDefaults.pinnedScrollBehavior()`, `Res.drawable.chevron_left` back button, and `Res.drawable.delete` icon action in edit mode.
-  - Scrollable `Column` structured with `CmSectionHeader` + `FormSection` (`surfaceContainer`, `MaterialTheme.shapes.extraLarge`).
-  - **Sticky bottom Save bar** (`Scaffold.bottomBar`): `Surface(tonalElevation = 3.dp)` containing one full-width expressive `Button` (`shapes = ButtonDefaults.shapes()`, `ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight)`, `.navigationBarsPadding().imePadding()`, `.padding(horizontal = spacing.md, vertical = spacing.sm).height(52.dp)`), enabled when `!isBusy && isDirty`, showing a `20.dp` `CircularProgressIndicator` (`strokeWidth = 2.dp`) while busy.
-  - Guard dirty back navigation with `UnsavedChangesDialog`.
+  - `CmEditorTopAppBar` (`TopAppBarDefaults.pinnedScrollBehavior()`, `Res.drawable.chevron_left` back button, optional `Res.drawable.delete` icon action in edit mode).
+  - Scrollable `Column` or `LazyColumn` structured with `CarContextSection`, `CmFormSection`, `CategoryPicker`, `CmDatePickerField`, `NextDuePanel`, and `AttachmentStrip` + `rememberAttachmentPickers` (keep `rememberAttachmentPickers` hoisted above `LazyColumn`).
+  - **Sticky bottom Save bar** (`Scaffold.bottomBar`): `CmSaveBar` (`Surface(tonalElevation = 3.dp)` containing one full-width expressive `Button`, enabled when `!isBusy && isDirty`, showing a `20.dp` `CircularProgressIndicator` while busy).
+  - Guard dirty back navigation with `UnsavedChangesDialog` and mileage mismatches with `MileageConflictDialog`.
 - **Detail Screens** (`CarScreen`):
   - `MediumTopAppBar` with `TopAppBarDefaults.exitUntilCollapsedScrollBehavior()`, primary edit action + overflow `DropdownMenu` (`Res.drawable.more_vert`, destructive option tinted `MaterialTheme.colorScheme.error`).
   - Batch selection mode animates TopAppBar container colors (`fastEffectsSpec()`) to `surfaceContainerHighest` with `close` and `delete` actions.
@@ -105,10 +110,10 @@ Follow Google Material 3 guidelines when choosing a surface:
 
 ## 7. States & Feedback Patterns
 
-- **Loading:** For fast local Room reads, render `Unit` to avoid brief spinner flicker; show `CircularProgressIndicator` only for genuinely slow or blocking operations.
-- **Empty / NotFound:** Centered `Column` with `padding(spacing.xxl)`, `titleLarge` message, optional `bodyMedium` (`onSurfaceVariant`) description, and optional `OutlinedButton` / `TextButton` action.
+- **Loading:** For fast local Room reads, render `Unit` to avoid brief spinner flicker; for genuinely slow or blocking operations, use `CmCenteredLoading`.
+- **Empty / NotFound:** Use `CmEmptyState` (centered `Column` with `padding(spacing.xxl)`, `titleLarge` message, optional `bodyMedium` description, and optional `OutlinedButton` / `TextButton` action).
 - **Validation & One-Shot Events:**
-  - Inline field validation errors belong in `FormTextField(error = ...)`.
+  - Inline field validation errors belong in `FormTextField(error = ...)`; map `MileageOutOfSequence` via `MileageOutOfSequence.toUiMessage()`.
   - Transient errors (storage, delete, import, missing PDF viewer) flow via `Channel<Event>` + `ObserveAsEvents` to `Toast` (`getString(error.toUiText())`); never store transient events in `State`.
 
 ---
@@ -120,6 +125,6 @@ Every screen and shared UI component SHOULD include `@Preview` composables wrapp
 Before finishing any UI change, verify:
 1. Segmented groups (`CmSegmentedColumn` or `cmSegmentedShape` + `CmSegmentedGap`) are used instead of dividers.
 2. All layout spacing/padding uses `LocalSpacing.current`.
-3. `LazyColumn` items use `.cmAnimateItem()` + stable `key`, and conditional UI uses `AnimatedVisibility` (with fade) / `AnimatedContent`.
-4. Editors use the sticky bottom Save bar (`SaveBar`) and `FormTextField`.
+3. `LazyColumn` items use `.cmAnimateItem()` + stable `key`, and conditional UI uses `AnimatedVisibility` (with `CmMotion.ExpandVertical` / `CollapseVertical` or fade) / `AnimatedContent`.
+4. Editors use `CmEditorTopAppBar`, `CmSaveBar`, `CmFormSection`, and `FormTextField`.
 5. Zero hardcoded user-visible strings or `material-icons` imports exist.
