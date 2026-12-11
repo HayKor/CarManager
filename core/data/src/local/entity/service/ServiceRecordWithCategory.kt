@@ -6,5 +6,7 @@ import androidx.room3.Relation
 data class ServiceRecordWithCategory(
     @Embedded val record: ServiceRecordEntity,
     @Relation(parentColumns = ["categoryId"], entityColumns = ["id"])
-    val category: ServiceCategoryEntity
+    val category: ServiceCategoryEntity,
+    @Relation(parentColumns = ["id"], entityColumns = ["recordId"])
+    val attachments: List<AttachmentEntity> = emptyList()
 )

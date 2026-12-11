@@ -10,8 +10,17 @@ import org.junit.Test
 import ru.haykor.carmanager.core.data.local.AppDatabase
 import ru.haykor.carmanager.core.data.local.BundledSqliteNative
 import ru.haykor.carmanager.core.data.local.dao.CarDao
+import ru.haykor.carmanager.core.data.local.entity.service.AttachmentEntity
+import ru.haykor.carmanager.core.data.local.entity.service.ServiceBundleEntity
+import ru.haykor.carmanager.core.data.local.entity.service.ServiceCategoryEntity
+import ru.haykor.carmanager.core.data.local.entity.service.ServiceRecordEntity
+import ru.haykor.carmanager.core.domain.AttachmentId
 import ru.haykor.carmanager.core.domain.CarId
+import ru.haykor.carmanager.core.domain.ServiceBundleId
+import ru.haykor.carmanager.core.domain.ServiceCategoryId
+import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.error.DataError
+import ru.haykor.carmanager.core.domain.model.AttachmentKind
 import ru.haykor.carmanager.core.domain.model.CarDraft
 import ru.haykor.carmanager.core.result.DataResult
 import ru.haykor.carmanager.core.result.getOrNull
@@ -86,6 +95,81 @@ class DefaultCarRepositoryTest {
         val result = repository.update(CarId.random(), draft(mileage = 12_000L))
 
         assertEquals(DataResult.Failure(DataError.Local.Unknown), result)
+    }
+
+    @Test
+    fun `delete collects car photo and all record and bundle attachments before cascading delete`() = runBlocking {
+        val repo = repositoryAt(NOW)
+        val catId = ServiceCategoryId.random()
+        database.serviceCategoryDao().insertAll(listOf(ServiceCategoryEntity(catId, "Oil")))
+        val carId = assertNotNull(
+            repo.create(
+                draft(mileage = 10_000L).copy(photoUri = "photo/car.jpg")
+            ).getOrNull()
+        )
+        val recordId = ServiceRecordId.random()
+        database.serviceRecordDao().insertWithCarMileage(
+            record = ServiceRecordEntity(
+                id = recordId,
+                carId = carId,
+                atMileage = 10_000L,
+                price = null,
+                categoryId = catId,
+                note = null,
+                date = NOW,
+                createdAt = NOW,
+                updatedAt = NOW
+            ),
+            attachments = listOf(
+                AttachmentEntity(
+                    id = AttachmentId.random(),
+                    recordId = recordId,
+                    sortOrder = 0,
+                    kind = AttachmentKind.IMAGE,
+                    mimeType = "image/jpeg",
+                    displayName = "r.jpg",
+                    sizeBytes = 10L,
+                    relativePath = "attachments/r.jpg",
+                    createdAt = NOW
+                )
+            ),
+            newCarMileage = null,
+            newCarMileageAt = null
+        )
+        val bundleId = ServiceBundleId.random()
+        database.serviceBundleDao().insertBundleWithItems(
+            bundle = ServiceBundleEntity(
+                id = bundleId,
+                carId = carId,
+                title = "TO",
+                date = NOW,
+                atMileage = 10_000L,
+                note = null,
+                totalPriceOverride = null,
+                createdAt = NOW,
+                updatedAt = NOW
+            ),
+            items = emptyList(),
+            attachments = listOf(
+                AttachmentEntity(
+                    id = AttachmentId.random(),
+                    bundleId = bundleId,
+                    sortOrder = 0,
+                    kind = AttachmentKind.PDF,
+                    mimeType = "application/pdf",
+                    displayName = "b.pdf",
+                    sizeBytes = 20L,
+                    relativePath = "attachments/b.pdf",
+                    createdAt = NOW
+                )
+            ),
+            newCarMileage = null,
+            newCarMileageAt = null
+        )
+
+        val paths = assertIs<DataResult.Success<List<String>>>(repo.delete(carId)).data
+
+        assertEquals(setOf("photo/car.jpg", "attachments/r.jpg", "attachments/b.pdf"), paths.toSet())
     }
 
     @Test

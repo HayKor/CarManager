@@ -118,7 +118,6 @@ class DefaultServiceCategoryRepositoryTest {
                 price = null,
                 categoryId = oilId,
                 note = null,
-                photoUri = null,
                 date = 100,
                 createdAt = 1,
                 updatedAt = 1

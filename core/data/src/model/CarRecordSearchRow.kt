@@ -15,7 +15,6 @@ data class CarRecordSearchRow(
     @ColumnInfo(name = "record_price") val price: Long?,
     @ColumnInfo(name = "record_categoryId") val categoryId: ServiceCategoryId?,
     @ColumnInfo(name = "record_note") val note: String?,
-    @ColumnInfo(name = "record_photoUri") val photoUri: String?,
     @ColumnInfo(name = "record_date") val date: Long?,
     @ColumnInfo(name = "record_createdAt") val recordCreatedAt: Long?,
     @ColumnInfo(name = "record_updatedAt") val recordUpdatedAt: Long?,

@@ -155,7 +155,6 @@ class ReminderDaoTest {
         price = null,
         categoryId = categoryId,
         note = null,
-        photoUri = null,
         date = 1,
         createdAt = 1,
         updatedAt = 1
