@@ -11,7 +11,6 @@ data class ServiceRecordUpdate(
     val price: Long?,
     val categoryId: ServiceCategoryId,
     val note: String?,
-    val photoUri: String?,
     val date: Long,
     val updatedAt: Long,
     val nextDueKm: Long? = null,

@@ -3,7 +3,7 @@ package ru.haykor.carmanager.core.domain.usecase
 import dev.zacsweers.metro.Inject
 import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.error.DataError
-import ru.haykor.carmanager.core.domain.repository.PhotoRepository
+import ru.haykor.carmanager.core.domain.repository.AttachmentRepository
 import ru.haykor.carmanager.core.domain.repository.ReminderScheduler
 import ru.haykor.carmanager.core.domain.repository.ServiceRecordRepository
 import ru.haykor.carmanager.core.result.DataResult
@@ -13,7 +13,7 @@ import kotlin.coroutines.cancellation.CancellationException
 @Inject
 class DeleteServiceRecordsUseCase(
     private val recordRepository: ServiceRecordRepository,
-    private val photoRepository: PhotoRepository,
+    private val attachmentRepository: AttachmentRepository,
     private val scheduler: ReminderScheduler
 ) {
     suspend operator fun invoke(ids: Set<ServiceRecordId>): EmptyResult<DataError> {
@@ -24,7 +24,7 @@ class DeleteServiceRecordsUseCase(
 
             is DataResult.Success -> {
                 if (result.data.isNotEmpty()) {
-                    photoRepository.delete(result.data)
+                    attachmentRepository.deleteFiles(result.data)
                 }
                 try {
                     scheduler.requestImmediateCheck()

@@ -16,7 +16,8 @@ interface ServiceEditorComponent {
         fun create(
             ctx: ComponentContext,
             mode: EditorMode,
-            onOpenImage: (photoPath: String) -> Unit,
+            onOpenImages: (paths: List<String>, initialIndex: Int) -> Unit,
+            onOpenPdf: (relativePath: String) -> Boolean,
             onBack: () -> Unit
         ): ServiceEditorComponent
     }

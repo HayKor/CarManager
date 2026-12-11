@@ -5,6 +5,8 @@ import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.fixtures.aCar
 import ru.haykor.carmanager.core.domain.fixtures.aCategory
+import ru.haykor.carmanager.core.domain.fixtures.anAttachment
+import ru.haykor.carmanager.core.domain.model.AttachmentKind
 import ru.haykor.carmanager.core.domain.model.RecordField
 import ru.haykor.carmanager.core.domain.model.ServiceRecordFormInput
 import ru.haykor.carmanager.feature.serviceEditor.component.ServiceEditorMutation
@@ -14,7 +16,6 @@ import ru.haykor.carmanager.feature.serviceEditor.component.ServiceEditorState.F
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ServiceEditorReducerTest {
@@ -108,53 +109,53 @@ class ServiceEditorReducerTest {
     }
 
     @Test
-    fun `picking an image sets the photo key and keeps other fields`() {
-        val state = ServiceEditorReducer.reduce(form, ServiceEditorMutation.ImagePicked("photo/1.jpg"))
+    fun `adding attachments preserves order and updates sortOrder`() {
+        val img = anAttachment(kind = AttachmentKind.IMAGE, relativePath = "attachments/1.jpg")
+        val pdf = anAttachment(kind = AttachmentKind.PDF, relativePath = "attachments/2.pdf")
 
-        assertIs<Form>(state)
-        assertEquals(input.copy(photoUri = "photo/1.jpg"), state.input)
+        val s1 = ServiceEditorReducer.reduce(form, ServiceEditorMutation.AttachmentAdded(img))
+        val s2 = ServiceEditorReducer.reduce(s1, ServiceEditorMutation.AttachmentAdded(pdf))
+
+        assertIs<Form>(s2)
+        assertEquals(listOf(img.copy(sortOrder = 0), pdf.copy(sortOrder = 1)), s2.input.attachments)
+        assertTrue(s2.isDirty)
     }
 
     @Test
-    fun `picking an image makes the form dirty`() {
-        val state = ServiceEditorReducer.reduce(form, ServiceEditorMutation.ImagePicked("photo/1.jpg"))
-
-        assertIs<Form>(state)
-        assertTrue(state.isDirty)
-    }
-
-    @Test
-    fun `clearing the photo makes the form dirty`() {
-        val withPhoto = (form as Form).copy(
-            input = input.copy(photoUri = "photo/1.jpg"),
-            initialInput = input.copy(photoUri = "photo/1.jpg")
+    fun `removing an attachment reindexes remaining attachments and marks dirty`() {
+        val img = anAttachment(kind = AttachmentKind.IMAGE, relativePath = "attachments/1.jpg", sortOrder = 0)
+        val pdf = anAttachment(kind = AttachmentKind.PDF, relativePath = "attachments/2.pdf", sortOrder = 1)
+        val withTwo = (form as Form).copy(
+            input = input.copy(attachments = listOf(img, pdf)),
+            initialInput = input.copy(attachments = listOf(img, pdf))
         )
 
-        val state = ServiceEditorReducer.reduce(withPhoto, ServiceEditorMutation.ImagePicked(null))
+        val state = ServiceEditorReducer.reduce(withTwo, ServiceEditorMutation.AttachmentRemoved(img.id))
 
         assertIs<Form>(state)
-        assertNull(state.input.photoUri)
+        assertEquals(listOf(pdf.copy(sortOrder = 0)), state.input.attachments)
         assertTrue(state.isDirty)
     }
 
     @Test
-    fun `loaded edit form keeps its photo and stays clean`() {
+    fun `loaded edit form keeps its attachments and stays clean`() {
+        val att = anAttachment(relativePath = "photo/1.jpg")
         val state = ServiceEditorReducer.reduce(
             ServiceEditorState.Loading,
             ServiceEditorMutation.InitialFormLoaded(
-                input = input.copy(photoUri = "photo/1.jpg"),
+                input = input.copy(attachments = listOf(att)),
                 car = aCar(id = carId),
                 categories = listOf(category)
             )
         )
 
         assertIs<Form>(state)
-        assertEquals("photo/1.jpg", state.input.photoUri)
+        assertEquals(listOf(att), state.input.attachments)
         assertFalse(state.isDirty)
     }
 
     @Test
-    fun `importing does not make the form busy for saving`() {
+    fun `importing makes the form busy while active`() {
         val state = ServiceEditorReducer.reduce(form, ServiceEditorMutation.SetIsImporting(true))
 
         assertIs<Form>(state)

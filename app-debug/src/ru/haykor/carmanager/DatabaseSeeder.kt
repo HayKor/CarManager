@@ -116,7 +116,6 @@ class DatabaseSeeder(
                 price = 5_000,
                 categoryId = oilChangeCat.id,
                 note = "Engine oil & filter change",
-                photoUri = null,
                 date = now - 180 * dayInMillis,
                 createdAt = now,
                 updatedAt = now
@@ -128,7 +127,6 @@ class DatabaseSeeder(
                 price = 12_000,
                 categoryId = maintenanceCat.id,
                 note = "105k km major service",
-                photoUri = null,
                 date = now - 90 * dayInMillis,
                 createdAt = now,
                 updatedAt = now
@@ -140,7 +138,6 @@ class DatabaseSeeder(
                 price = 25_000,
                 categoryId = tireReplacementCat.id,
                 note = "Replaced winter tires",
-                photoUri = null,
                 date = now - 30 * dayInMillis,
                 createdAt = now,
                 updatedAt = now
@@ -154,7 +151,6 @@ class DatabaseSeeder(
                 price = 4_000,
                 categoryId = oilChangeCat.id,
                 note = "Syntium 5W-40 oil change",
-                photoUri = null,
                 date = now - 200 * dayInMillis,
                 createdAt = now,
                 updatedAt = now
@@ -166,7 +162,6 @@ class DatabaseSeeder(
                 price = 8_500,
                 categoryId = brakeServiceCat.id,
                 note = "Front brake pads & discs replacement",
-                photoUri = null,
                 date = now - 100 * dayInMillis,
                 createdAt = now,
                 updatedAt = now
@@ -178,7 +173,6 @@ class DatabaseSeeder(
                 price = 4_500,
                 categoryId = oilChangeCat.id,
                 note = "Oil & cabin filter replacement",
-                photoUri = null,
                 date = now - 10 * dayInMillis,
                 createdAt = now,
                 updatedAt = now
@@ -192,7 +186,6 @@ class DatabaseSeeder(
                 price = 15_000,
                 categoryId = maintenanceCat.id,
                 note = "Official dealer service #2",
-                photoUri = null,
                 date = now - 365 * dayInMillis,
                 createdAt = now,
                 updatedAt = now
@@ -204,7 +197,6 @@ class DatabaseSeeder(
                 price = 18_000,
                 categoryId = maintenanceCat.id,
                 note = "Official dealer service #3",
-                photoUri = null,
                 date = now - 180 * dayInMillis,
                 createdAt = now,
                 updatedAt = now
@@ -216,7 +208,6 @@ class DatabaseSeeder(
                 price = 20_000,
                 categoryId = maintenanceCat.id,
                 note = "Official dealer service #4",
-                photoUri = null,
                 date = now - 40 * dayInMillis,
                 createdAt = now,
                 updatedAt = now
@@ -230,7 +221,6 @@ class DatabaseSeeder(
                 price = 45_000,
                 categoryId = repairCat.id,
                 note = "Suspension arms replacement",
-                photoUri = null,
                 date = now - 120 * dayInMillis,
                 createdAt = now,
                 updatedAt = now
@@ -242,7 +232,6 @@ class DatabaseSeeder(
                 price = 8_000,
                 categoryId = oilChangeCat.id,
                 note = "Motul 5W-30 oil & filter",
-                photoUri = null,
                 date = now - 60 * dayInMillis,
                 createdAt = now,
                 updatedAt = now
@@ -254,7 +243,6 @@ class DatabaseSeeder(
                 price = 35_000,
                 categoryId = tireReplacementCat.id,
                 note = "New summer performance tires",
-                photoUri = null,
                 date = now - 20 * dayInMillis,
                 createdAt = now,
                 updatedAt = now

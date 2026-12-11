@@ -177,7 +177,6 @@ class CarDaoSearchRecordsTest {
                 price = oilChange.price,
                 categoryId = oilChange.categoryId,
                 note = "brake pads",
-                photoUri = oilChange.photoUri,
                 date = oilChange.date,
                 updatedAt = oilChange.updatedAt + 1
             )
@@ -364,7 +363,6 @@ class CarDaoSearchRecordsTest {
             price = null,
             categoryId = category,
             note = note,
-            photoUri = null,
             date = date,
             createdAt = date,
             updatedAt = date

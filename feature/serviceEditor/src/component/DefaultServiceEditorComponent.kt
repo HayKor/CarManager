@@ -13,8 +13,11 @@ import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import ru.haykor.carmanager.core.domain.model.Attachment
+import ru.haykor.carmanager.core.domain.model.AttachmentKind
 import ru.haykor.carmanager.core.domain.model.EditorMode
-import ru.haykor.carmanager.core.domain.repository.PhotoRepository
+import ru.haykor.carmanager.core.domain.policy.AttachmentPolicy
+import ru.haykor.carmanager.core.domain.repository.AttachmentRepository
 import ru.haykor.carmanager.core.domain.repository.ReminderScheduler
 import ru.haykor.carmanager.core.domain.repository.ServiceRecordRepository
 import ru.haykor.carmanager.core.domain.usecase.GetInitialServiceEditorDataUseCase
@@ -31,10 +34,12 @@ class DefaultServiceEditorComponent(
     private val getInitialServiceEditorData: GetInitialServiceEditorDataUseCase,
     private val saveServiceRecord: SaveServiceRecordUseCase,
     private val recordRepo: ServiceRecordRepository,
-    private val photoRepo: PhotoRepository,
+    private val attachmentRepo: AttachmentRepository,
+    private val attachmentPolicy: AttachmentPolicy,
     private val scheduler: ReminderScheduler,
     private val onBack: () -> Unit,
-    private val onOpenImage: (photoPath: String) -> Unit
+    private val onOpenImages: (paths: List<String>, initialIndex: Int) -> Unit,
+    private val onOpenPdf: (relativePath: String) -> Boolean
 ) : ServiceEditorComponent,
     ComponentContext by componentContext {
 
@@ -49,21 +54,16 @@ class DefaultServiceEditorComponent(
     private var isExitHandled = false
 
     private val backCallback = BackCallback(isEnabled = false) {
-        // if we're inside of this lambda, condition is already met
         accept(ServiceEditorIntent.BackClicked)
     }
 
     /**
-     * Keys of photos copied into app storage during this editing session, e.g. 'photo/example.jpg'.
-     * No saved record references them until a save succeeds, so on exit they are deleted unless
-     * the successful save committed one of them.
+     * Paths of files copied into app storage during this editing session.
+     * No saved record references them until a save succeeds, so on discard/exit any unreferenced
+     * newly imported files are deleted.
      */
-    private val importedPhotoKeys: MutableSet<String> = mutableSetOf()
-
-    /**
-     * Identifies the latest image pick; older imports finishing later are ignored.
-     */
-    private var imagePickGeneration = 0
+    private val newlyImportedPaths: MutableSet<String> = mutableSetOf()
+    private var inFlightImports = 0
 
     override fun accept(intent: ServiceEditorIntent): Unit = when (intent) {
         ServiceEditorIntent.BackClicked -> onBackClicked()
@@ -78,21 +78,11 @@ class DefaultServiceEditorComponent(
 
         ServiceEditorIntent.ResetNextDueClicked -> reduce(NextDueReset)
 
-        ServiceEditorIntent.ImageClicked -> {
-            val photoPath = (state.value as? ServiceEditorState.Form)?.input?.photoUri ?: return
-            onOpenImage(photoPath)
-        }
+        is ServiceEditorIntent.AttachmentClicked -> openAttachment(intent.attachment)
 
-        is ServiceEditorIntent.ImagePicked -> {
-            importPhoto(intent.imagePath)
-        }
+        is ServiceEditorIntent.AttachmentPicked -> importAttachment(intent.sourcePath, intent.kind)
 
-        ServiceEditorIntent.ImageUnpinned -> {
-            // An import still in flight must not restore the photo the user has just removed.
-            ++imagePickGeneration
-            reduce(ImageUnpinned)
-            reduce(SetIsImporting(false))
-        }
+        is ServiceEditorIntent.AttachmentRemoved -> reduce(AttachmentRemoved(intent.id))
 
         is ServiceEditorIntent.FieldBlurred -> reduce(FieldBlurred(intent.field))
 
@@ -103,9 +93,7 @@ class DefaultServiceEditorComponent(
             trySaveRecord()
         }
 
-        ServiceEditorIntent.DeleteClicked -> {
-            deleteRecord()
-        }
+        ServiceEditorIntent.DeleteClicked -> deleteRecord()
 
         ServiceEditorIntent.UpdateCarMileageClicked -> {
             reduce(AllFieldsTouched)
@@ -119,9 +107,7 @@ class DefaultServiceEditorComponent(
             trySaveRecord(resolution = MileageResolution.KEEP_CAR)
         }
 
-        ServiceEditorIntent.DismissSaveClicked -> {
-            reduce(MileageConflictResolved)
-        }
+        ServiceEditorIntent.DismissSaveClicked -> reduce(MileageConflictResolved)
 
         ServiceEditorIntent.DialogConfirmClicked -> {
             reduce(SetExitDialogVisible(false))
@@ -134,9 +120,7 @@ class DefaultServiceEditorComponent(
             exitAfterDiscard()
         }
 
-        ServiceEditorIntent.DialogDismissed -> {
-            reduce(SetExitDialogVisible(false))
-        }
+        ServiceEditorIntent.DialogDismissed -> reduce(SetExitDialogVisible(false))
     }
 
     init {
@@ -145,52 +129,64 @@ class DefaultServiceEditorComponent(
         lifecycle.doOnDestroy { backHandler.unregister(backCallback) }
     }
 
-    /**
-     * After a successful save only the committed photo may survive. Stale imports and the photo
-     * the record used to reference are orphans now.
-     */
-    private fun exitAfterSave(committedPhoto: String?) {
+    private fun openAttachment(attachment: Attachment) {
+        val form = state.value as? ServiceEditorState.Form ?: return
+        when (attachment.kind) {
+            AttachmentKind.IMAGE -> {
+                val imageAttachments = form.input.attachments.filter { it.kind == AttachmentKind.IMAGE }
+                val paths = imageAttachments.map { it.relativePath }
+                val index = imageAttachments.indexOfFirst { it.id == attachment.id }.coerceAtLeast(0)
+                if (paths.isNotEmpty()) {
+                    onOpenImages(paths, index)
+                }
+            }
+
+            AttachmentKind.PDF -> {
+                if (!onOpenPdf(attachment.relativePath)) {
+                    scope.launch { _events.send(ServiceEditorEvent.PdfOpenFailed) }
+                }
+            }
+        }
+    }
+
+    private fun exitAfterSave(committedPaths: Set<String>) {
         scope.launch {
-            deletePhotos(allPhotoKeys().filterNot { it == committedPhoto })
+            val orphans = (allAttachmentPaths() - committedPaths).toList()
+            if (orphans.isNotEmpty()) {
+                attachmentRepo.deleteFiles(orphans)
+            }
             exit()
         }
     }
 
-    /**
-     * A discarded edit was never written to the database, so only this session's imports are
-     * orphans. The stored photo still belongs to the record.
-     */
     private fun exitAfterDiscard() {
         scope.launch {
-            deletePhotos(importedPhotoKeys)
+            if (newlyImportedPaths.isNotEmpty()) {
+                attachmentRepo.deleteFiles(newlyImportedPaths.toList())
+            }
             exit()
         }
     }
 
-    /** The record is gone, so both its stored photo and every session import are orphans. */
-    private fun exitAfterDelete() {
+    private fun exitAfterDelete(deletedDbPaths: List<String>) {
         scope.launch {
-            deletePhotos(allPhotoKeys())
+            val toDelete = (deletedDbPaths + newlyImportedPaths).distinct()
+            if (toDelete.isNotEmpty()) {
+                attachmentRepo.deleteFiles(toDelete)
+            }
             exit()
         }
     }
 
-    /**
-     * Every photo file the record may own: the one loaded with the form plus all session imports.
-     */
-    private fun allPhotoKeys(): List<String> {
-        val storedPhoto = (state.value as? ServiceEditorState.Form)?.initialInput?.photoUri
-        return (importedPhotoKeys + listOfNotNull(storedPhoto)).toList()
+    private fun allAttachmentPaths(): Set<String> {
+        val initialPaths = (state.value as? ServiceEditorState.Form)
+            ?.initialInput
+            ?.attachments
+            ?.map { it.relativePath }
+            .orEmpty()
+        return newlyImportedPaths + initialPaths
     }
 
-    private suspend fun deletePhotos(keys: Collection<String>) {
-        photoRepo.delete(keys.toList())
-    }
-
-    /**
-     * Back closes the mileage conflict first, then the exit confirmation is handled only when
-     * there are unsaved changes and nothing is being saved or deleted.
-     */
     private fun onBackClicked() {
         val form = state.value as? ServiceEditorState.Form
         if (form?.mileageConflict != null) {
@@ -199,21 +195,12 @@ class DefaultServiceEditorComponent(
         }
         when {
             form != null && form.isDirty && !form.isBusy -> reduce(SetExitDialogVisible(true))
-
-            // A save/delete may still commit; the coroutine cancellation cleans nothing up itself.
             form != null && form.isBusy -> exit()
-
-            // Picking and then unpinning can leave the form clean while an import is already on disk.
-            importedPhotoKeys.isNotEmpty() -> exitAfterDiscard()
-
+            newlyImportedPaths.isNotEmpty() -> exitAfterDiscard()
             else -> exit()
         }
     }
 
-    /**
-     * Leaves the screen at most once: the user may leave while a save or delete is in flight, and
-     * the result must not pop the next screen afterwards. Does nothing if the component is gone.
-     */
     private fun exit() {
         if (isExitHandled || lifecycle.state == Lifecycle.State.DESTROYED) return
         isExitHandled = true
@@ -231,7 +218,9 @@ class DefaultServiceEditorComponent(
                             input = result.input,
                             car = result.car,
                             categories = result.categories,
-                            rules = result.rules
+                            rules = result.rules,
+                            maxAttachments = attachmentPolicy.maxCount,
+                            allowedAttachmentKinds = attachmentPolicy.allowedKinds
                         )
                     )
                 }
@@ -244,7 +233,7 @@ class DefaultServiceEditorComponent(
         if (form.isBusy) return
 
         reduce(SetIsSaving(true))
-        val committedPhotoKey = form.input.photoUri
+        val committedPaths = form.input.attachments.mapTo(hashSetOf()) { it.relativePath }
         scope.launch {
             when (val result = saveServiceRecord(editorMode, form.input, form.input.carId, resolution)) {
                 is DataResult.Failure -> {
@@ -273,14 +262,14 @@ class DefaultServiceEditorComponent(
 
                 is DataResult.Success -> {
                     scheduler.requestImmediateCheck()
-                    exitAfterSave(committedPhotoKey)
+                    exitAfterSave(committedPaths)
                 }
             }
         }
     }
 
     private fun deleteRecord() {
-        if (editorMode !is EditorMode.Edit) return // can only delete an existing record
+        if (editorMode !is EditorMode.Edit) return
         val form = (state.value as? ServiceEditorState.Form) ?: return
         if (form.isBusy) return
 
@@ -289,7 +278,7 @@ class DefaultServiceEditorComponent(
             when (val result = recordRepo.delete(id = editorMode.recordId)) {
                 is DataResult.Success -> {
                     scheduler.requestImmediateCheck()
-                    exitAfterDelete()
+                    exitAfterDelete(result.data)
                 }
 
                 is DataResult.Failure -> {
@@ -300,37 +289,37 @@ class DefaultServiceEditorComponent(
         }
     }
 
-    /**
-     * Images are copied asynchronously, so several picks may be in flight at once. Only the latest
-     * pick may land in the form: a slower import of an earlier pick must not overwrite a newer one.
-     * Files of stale picks still get saved, so they are kept in [importedPhotoKeys] to be cleaned up.
-     */
-    private fun importPhoto(path: String?) {
+    private fun importAttachment(path: String?, kind: AttachmentKind) {
         if (path == null) return
+        val form = state.value as? ServiceEditorState.Form ?: return
+        if (form.isSaving || form.isDeleting) return
+        if (!attachmentPolicy.canAdd(form.input.attachments.size, kind)) return
 
-        val generation = ++imagePickGeneration
+        ++inFlightImports
         reduce(SetIsImporting(true))
 
         scope.launch {
-            when (val result = photoRepo.save(path)) {
+            when (val result = attachmentRepo.importFile(path, kind)) {
                 is DataResult.Success -> {
-                    importedPhotoKeys.add(result.data)
-                    if (generation == imagePickGeneration) {
-                        reduce(ImagePicked(result.data))
+                    val attachment = result.data
+                    newlyImportedPaths.add(attachment.relativePath)
+                    val currentForm = state.value as? ServiceEditorState.Form
+                    if (!isExitHandled && currentForm != null &&
+                        attachmentPolicy.canAdd(currentForm.input.attachments.size, kind)
+                    ) {
+                        reduce(AttachmentAdded(attachment))
                     } else {
-                        // The import is stale, but its file still needs a cleanup-worthy back press.
                         updateBackCallback()
                     }
                 }
 
                 is DataResult.Failure -> {
-                    if (generation == imagePickGeneration) {
-                        _events.send(ServiceEditorEvent.PhotoImportFailed(result.error))
-                    }
+                    _events.send(ServiceEditorEvent.AttachmentImportFailed(result.error))
                 }
             }
 
-            if (generation == imagePickGeneration) {
+            --inFlightImports
+            if (inFlightImports == 0) {
                 reduce(SetIsImporting(false))
             }
         }
@@ -343,10 +332,8 @@ class DefaultServiceEditorComponent(
 
     private fun updateBackCallback() {
         val form = state.value as? ServiceEditorState.Form
-        // While busy, back leaves the screen and cancels the operation, so no dialog is needed.
-        // Pending imports must be intercepted even when the form itself is clean.
         backCallback.isEnabled = form != null &&
-            (form.isDirty || importedPhotoKeys.isNotEmpty()) &&
+            (form.isDirty || newlyImportedPaths.isNotEmpty()) &&
             !form.isBusy
     }
 }
@@ -357,14 +344,16 @@ class DefaultServiceEditorComponentFactory(
     private val getInitialServiceEditorData: GetInitialServiceEditorDataUseCase,
     private val saveServiceRecord: SaveServiceRecordUseCase,
     private val recordRepo: ServiceRecordRepository,
-    private val photoRepo: PhotoRepository,
+    private val attachmentRepo: AttachmentRepository,
+    private val attachmentPolicy: AttachmentPolicy,
     private val scheduler: ReminderScheduler
 ) : ServiceEditorComponent.Factory {
 
     override fun create(
         ctx: ComponentContext,
         mode: EditorMode,
-        onOpenImage: (photoPath: String) -> Unit,
+        onOpenImages: (paths: List<String>, initialIndex: Int) -> Unit,
+        onOpenPdf: (relativePath: String) -> Boolean,
         onBack: () -> Unit
     ): ServiceEditorComponent = DefaultServiceEditorComponent(
         componentContext = ctx,
@@ -372,9 +361,11 @@ class DefaultServiceEditorComponentFactory(
         getInitialServiceEditorData = getInitialServiceEditorData,
         saveServiceRecord = saveServiceRecord,
         recordRepo = recordRepo,
-        photoRepo = photoRepo,
+        attachmentRepo = attachmentRepo,
+        attachmentPolicy = attachmentPolicy,
         scheduler = scheduler,
         onBack = onBack,
-        onOpenImage = onOpenImage
+        onOpenImages = onOpenImages,
+        onOpenPdf = onOpenPdf
     )
 }

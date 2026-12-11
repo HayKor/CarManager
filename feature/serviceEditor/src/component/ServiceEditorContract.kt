@@ -5,6 +5,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import ru.haykor.carmanager.core.domain.AttachmentId
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.error.DataError
 import ru.haykor.carmanager.core.domain.model.*
@@ -43,7 +44,9 @@ sealed interface ServiceEditorState {
         val mileageConflict: MileageConflict? = null,
         val isExitDialogVisible: Boolean = false,
         val rules: List<ReminderRule> = emptyList(),
-        val nextDue: NextDueState = NextDueState(rule = null)
+        val nextDue: NextDueState = NextDueState(rule = null),
+        val maxAttachments: Int? = null,
+        val allowedAttachmentKinds: Set<AttachmentKind> = setOf(AttachmentKind.IMAGE, AttachmentKind.PDF)
     ) : ServiceEditorState {
 
         val isDirty: Boolean
@@ -51,6 +54,9 @@ sealed interface ServiceEditorState {
 
         val isBusy: Boolean
             get() = isSaving || isDeleting || isImporting
+
+        val canAddAttachment: Boolean
+            get() = maxAttachments == null || input.attachments.size < maxAttachments
     }
 }
 
@@ -64,13 +70,13 @@ sealed interface ServiceEditorIntent {
     data class NextDueExpanded(val expanded: Boolean) : ServiceEditorIntent
     data object ResetNextDueClicked : ServiceEditorIntent
 
-    data object ImageClicked : ServiceEditorIntent
+    data class AttachmentClicked(val attachment: Attachment) : ServiceEditorIntent
 
     /**
-     * @param imagePath `null` means image picker dismissed
-     * */
-    data class ImagePicked(val imagePath: String?) : ServiceEditorIntent
-    data object ImageUnpinned : ServiceEditorIntent
+     * @param sourcePath `null` means file picker dismissed
+     */
+    data class AttachmentPicked(val sourcePath: String?, val kind: AttachmentKind) : ServiceEditorIntent
+    data class AttachmentRemoved(val id: AttachmentId) : ServiceEditorIntent
 
     data object SaveClicked : ServiceEditorIntent
     data object DeleteClicked : ServiceEditorIntent
@@ -88,7 +94,8 @@ sealed interface ServiceEditorIntent {
 sealed interface ServiceEditorEvent {
     data class StorageError(val error: DataError) : ServiceEditorEvent
     data class DeleteFailed(val error: DataError) : ServiceEditorEvent
-    data class PhotoImportFailed(val error: DataError) : ServiceEditorEvent
+    data class AttachmentImportFailed(val error: DataError) : ServiceEditorEvent
+    data object PdfOpenFailed : ServiceEditorEvent
 }
 
 sealed interface ServiceEditorMutation {
@@ -96,7 +103,9 @@ sealed interface ServiceEditorMutation {
         val input: ServiceRecordFormInput,
         val car: Car,
         val categories: List<ServiceCategory>,
-        val rules: List<ReminderRule> = emptyList()
+        val rules: List<ReminderRule> = emptyList(),
+        val maxAttachments: Int? = null,
+        val allowedAttachmentKinds: Set<AttachmentKind> = setOf(AttachmentKind.IMAGE, AttachmentKind.PDF)
     ) : ServiceEditorMutation
 
     data class FieldChanged(val field: RecordField, val value: String) : ServiceEditorMutation
@@ -109,8 +118,8 @@ sealed interface ServiceEditorMutation {
     data class NextDueDatePicked(val date: Long) : ServiceEditorMutation
     data class SetNextDueExpanded(val expanded: Boolean) : ServiceEditorMutation
     data object NextDueReset : ServiceEditorMutation
-    data class ImagePicked(val imagePath: String?) : ServiceEditorMutation
-    data object ImageUnpinned : ServiceEditorMutation
+    data class AttachmentAdded(val attachment: Attachment) : ServiceEditorMutation
+    data class AttachmentRemoved(val id: AttachmentId) : ServiceEditorMutation
 
     data class SetIsSaving(val value: Boolean) : ServiceEditorMutation
     data class SetIsDeleting(val value: Boolean) : ServiceEditorMutation
@@ -132,7 +141,9 @@ object ServiceEditorReducer {
                 car = mutation.car,
                 categories = mutation.categories,
                 rules = mutation.rules,
-                nextDue = mutation.input.resolveNextDue(mutation.rules)
+                nextDue = mutation.input.resolveNextDue(mutation.rules),
+                maxAttachments = mutation.maxAttachments,
+                allowedAttachmentKinds = mutation.allowedAttachmentKinds
             )
         }
 
@@ -204,15 +215,20 @@ object ServiceEditorReducer {
             } ?: state
         }
 
-        is ServiceEditorMutation.ImagePicked -> {
-            (state as? Form)?.let {
-                it.copy(input = it.input.copy(photoUri = mutation.imagePath))
+        is ServiceEditorMutation.AttachmentAdded -> {
+            (state as? Form)?.let { form ->
+                val updated = (form.input.attachments + mutation.attachment)
+                    .mapIndexed { index, attachment -> attachment.copy(sortOrder = index) }
+                form.copy(input = form.input.copy(attachments = updated))
             } ?: state
         }
 
-        ServiceEditorMutation.ImageUnpinned -> {
-            (state as? Form)?.let {
-                it.copy(input = it.input.copy(photoUri = null))
+        is ServiceEditorMutation.AttachmentRemoved -> {
+            (state as? Form)?.let { form ->
+                val updated = form.input.attachments
+                    .filterNot { it.id == mutation.id }
+                    .mapIndexed { index, attachment -> attachment.copy(sortOrder = index) }
+                form.copy(input = form.input.copy(attachments = updated))
             } ?: state
         }
 

@@ -56,7 +56,6 @@ class ReminderStatusTest {
         price = null,
         categoryId = categoryId,
         note = null,
-        photoUri = null,
         date = date.atStartOfDayIn(zone).toEpochMilliseconds(),
         createdAt = createdAt,
         updatedAt = 0,

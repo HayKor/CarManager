@@ -9,7 +9,7 @@ data class ServiceRecordDraft(
     val price: Long?,
     val categoryId: ServiceCategoryId,
     val note: String?,
-    val photoUri: String?,
+    val attachments: List<Attachment> = emptyList(),
     val date: Long,
     val nextDueKm: Long? = null,
     val nextDueDate: Long? = null

@@ -11,9 +11,11 @@ import org.junit.Test
 import ru.haykor.carmanager.core.data.local.AppDatabase
 import ru.haykor.carmanager.core.data.local.BundledSqliteNative
 import ru.haykor.carmanager.core.data.local.entity.car.CarEntity
+import ru.haykor.carmanager.core.data.local.entity.service.ServiceBundleEntity
 import ru.haykor.carmanager.core.data.local.entity.service.ServiceCategoryEntity
 import ru.haykor.carmanager.core.data.local.entity.service.ServiceRecordEntity
 import ru.haykor.carmanager.core.domain.CarId
+import ru.haykor.carmanager.core.domain.ServiceBundleId
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.error.DataError
@@ -37,7 +39,7 @@ class DefaultSearchRepositoryTest {
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
             .build()
-        repository = DefaultSearchRepository(database.carDao())
+        repository = DefaultSearchRepository(database.carDao(), database.serviceBundleDao())
         runBlocking {
             database.serviceCategoryDao()
                 .insertAll(listOf(ServiceCategoryEntity(id = categoryId, name = "Maintenance")))
@@ -135,6 +137,63 @@ class DefaultSearchRepositoryTest {
         assertEquals(listOf(20L, 10L), prefixes.single().records.map { it.record.date })
     }
 
+    @Test
+    fun bundleTitleAndNoteMatchFts5AndRespectCategoryAndDateFilters() = runBlocking {
+        val otherCat = ServiceCategoryId.random()
+        database.serviceCategoryDao().insertAll(listOf(ServiceCategoryEntity(id = otherCat, name = "Brakes")))
+        val camry = car(brand = "Toyota", model = "Camry")
+        database.carDao().insert(camry)
+
+        val bundleId = ServiceBundleId.random()
+        database.serviceBundleDao().insertBundleWithItems(
+            bundle = ServiceBundleEntity(
+                id = bundleId,
+                carId = camry.id,
+                title = "Annual Winterization",
+                date = 50L,
+                atMileage = 15_000L,
+                note = "Antifreeze check",
+                totalPriceOverride = 9_000L,
+                createdAt = 50L,
+                updatedAt = 50L
+            ),
+            items = listOf(
+                ServiceRecordEntity(
+                    id = ServiceRecordId.random(),
+                    carId = camry.id,
+                    atMileage = 15_000L,
+                    price = null,
+                    categoryId = otherCat,
+                    note = "Fluid top-up",
+                    date = 50L,
+                    createdAt = 50L,
+                    updatedAt = 50L,
+                    bundleId = bundleId
+                )
+            ),
+            attachments = emptyList(),
+            newCarMileage = null,
+            newCarMileageAt = null
+        )
+
+        val byTitle = repository.search(listOf("winter")).first().requireSuccess()
+        assertEquals(listOf(camry.id), byTitle.map { it.car.id })
+        assertEquals(listOf(bundleId), byTitle.single().bundles.map { it.bundle.id })
+        assertEquals(emptyList(), byTitle.single().records)
+
+        val byCategory = repository.search(
+            emptyList(),
+            SearchFilters(categories = setOf(otherCat))
+        ).first().requireSuccess()
+        assertEquals(listOf(bundleId), byCategory.single().bundles.map { it.bundle.id })
+
+        val excludedByCategory = repository.search(
+            listOf("winter"),
+            SearchFilters(categories = setOf(categoryId))
+        ).first().requireSuccess()
+        assertEquals(emptyList(), excludedByCategory)
+    }
+
     private fun DataResult<List<CarSearchResult>, DataError>.requireSuccess(): List<CarSearchResult> =
         assertIs<DataResult.Success<List<CarSearchResult>>>(this).data
 
@@ -161,7 +220,6 @@ class DefaultSearchRepositoryTest {
             price = null,
             categoryId = categoryId,
             note = note,
-            photoUri = null,
             date = date,
             createdAt = date,
             updatedAt = date

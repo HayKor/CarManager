@@ -49,8 +49,8 @@ class DefaultCarRepository(private val carDao: CarDao, private val clock: Clock)
             }
         }
 
-    override suspend fun delete(id: CarId) = safeCall {
-        carDao.delete(id)
+    override suspend fun delete(id: CarId): DataResult<List<String>, DataError> = safeCall {
+        carDao.deleteCarCollectingAttachments(id)
     }
 
     override suspend fun updateMileage(id: CarId, mileage: Long): EmptyResult<DataError> = safeCall {

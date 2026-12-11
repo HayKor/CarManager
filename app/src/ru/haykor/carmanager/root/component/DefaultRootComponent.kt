@@ -17,10 +17,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.serialization.Serializable
 import ru.haykor.carmanager.core.domain.CarId
+import ru.haykor.carmanager.core.domain.model.BundleEditorMode
 import ru.haykor.carmanager.core.domain.model.EditorMode
 import ru.haykor.carmanager.core.domain.model.FormatSettings
 import ru.haykor.carmanager.core.domain.repository.UserPreferencesRepository
 import ru.haykor.carmanager.core.presentation.component.createComponentScope
+import ru.haykor.carmanager.feature.bundleEditor.component.BundleEditorComponent
 import ru.haykor.carmanager.feature.car.component.CarComponent
 import ru.haykor.carmanager.feature.carEditor.component.CarEditorComponent
 import ru.haykor.carmanager.feature.categories.component.CategoriesComponent
@@ -32,6 +34,7 @@ import ru.haykor.carmanager.feature.reminders.component.RemindersSettingsCompone
 import ru.haykor.carmanager.feature.search.component.SearchComponent
 import ru.haykor.carmanager.feature.serviceEditor.component.ServiceEditorComponent
 import ru.haykor.carmanager.feature.settings.component.SettingsComponent
+import ru.haykor.carmanager.pdf.PdfOpener
 import ru.haykor.carmanager.photoviewer.component.PhotoViewerComponent
 
 class DefaultRootComponent(
@@ -46,7 +49,9 @@ class DefaultRootComponent(
     private val carFactory: CarComponent.Factory,
     private val carEditorFactory: CarEditorComponent.Factory,
     private val serviceEditorFactory: ServiceEditorComponent.Factory,
+    private val bundleEditorFactory: BundleEditorComponent.Factory,
     private val photoViewerFactory: PhotoViewerComponent.Factory,
+    private val onOpenPdf: (String) -> Boolean,
     userPreferencesRepository: UserPreferencesRepository
 ) : RootComponent,
     ComponentContext by componentContext {
@@ -126,7 +131,8 @@ class DefaultRootComponent(
                     searchFactory.create(
                         ctx = c,
                         onOpenCar = { id -> navigation.pushNew(Config.Car(id)) },
-                        onOpenRecord = { id -> navigation.pushNew(Config.ServiceEditor(EditorMode.Edit(id))) }
+                        onOpenRecord = { id -> navigation.pushNew(Config.ServiceEditor(EditorMode.Edit(id))) },
+                        onOpenBundle = { id -> navigation.pushNew(Config.BundleEditor(BundleEditorMode.Edit(id))) }
                     )
                 },
                 settings = { c ->
@@ -146,7 +152,11 @@ class DefaultRootComponent(
                 onBack = { navigation.pop() },
                 onOpenEdit = { navigation.pushNew(Config.CarEditor(config.carId)) },
                 onOpenRecord = { recordId -> navigation.pushNew(Config.ServiceEditor(EditorMode.Edit(recordId))) },
+                onOpenBundle = { bundleId -> navigation.pushNew(Config.BundleEditor(BundleEditorMode.Edit(bundleId))) },
                 onOpenCreateRecord = { navigation.pushNew(Config.ServiceEditor(EditorMode.Create(config.carId))) },
+                onOpenCreateBundle = {
+                    navigation.pushNew(Config.BundleEditor(BundleEditorMode.Create(config.carId)))
+                },
                 onOpenReminderRules = { navigation.pushNew(Config.CarReminders(config.carId)) }
             )
         )
@@ -179,7 +189,22 @@ class DefaultRootComponent(
             serviceEditorFactory.create(
                 ctx = ctx,
                 mode = config.mode,
-                onOpenImage = { photoPath -> navigation.pushNew(Config.PhotoViewer(photoPath)) },
+                onOpenImages = { paths, initialIndex ->
+                    navigation.pushNew(Config.PhotoViewer(paths, initialIndex))
+                },
+                onOpenPdf = onOpenPdf,
+                onBack = { navigation.pop() }
+            )
+        )
+
+        is Config.BundleEditor -> RootComponent.Child.BundleEditor(
+            bundleEditorFactory.create(
+                ctx = ctx,
+                mode = config.mode,
+                onOpenImages = { paths, initialIndex ->
+                    navigation.pushNew(Config.PhotoViewer(paths, initialIndex))
+                },
+                onOpenPdf = onOpenPdf,
                 onBack = { navigation.pop() }
             )
         )
@@ -187,7 +212,8 @@ class DefaultRootComponent(
         is Config.PhotoViewer -> RootComponent.Child.PhotoViewer(
             photoViewerFactory.create(
                 ctx = ctx,
-                photoPath = config.photoPath,
+                paths = config.paths,
+                initialIndex = config.initialIndex,
                 onBack = { navigation.pop() }
             )
         )
@@ -217,7 +243,10 @@ class DefaultRootComponent(
         data class ServiceEditor(val mode: EditorMode) : Config
 
         @Serializable
-        data class PhotoViewer(val photoPath: String) : Config
+        data class BundleEditor(val mode: BundleEditorMode) : Config
+
+        @Serializable
+        data class PhotoViewer(val paths: List<String>, val initialIndex: Int = 0) : Config
     }
 }
 
@@ -234,7 +263,9 @@ class DefaultRootComponentFactory(
     private val carFactory: CarComponent.Factory,
     private val carEditorFactory: CarEditorComponent.Factory,
     private val serviceEditorFactory: ServiceEditorComponent.Factory,
+    private val bundleEditorFactory: BundleEditorComponent.Factory,
     private val photoViewerFactory: PhotoViewerComponent.Factory,
+    private val pdfOpener: PdfOpener,
     private val userPreferencesRepository: UserPreferencesRepository
 ) : RootComponent.Factory {
     override fun create(ctx: ComponentContext): RootComponent = DefaultRootComponent(
@@ -249,7 +280,9 @@ class DefaultRootComponentFactory(
         carFactory = carFactory,
         carEditorFactory = carEditorFactory,
         serviceEditorFactory = serviceEditorFactory,
+        bundleEditorFactory = bundleEditorFactory,
         photoViewerFactory = photoViewerFactory,
+        onOpenPdf = pdfOpener::open,
         userPreferencesRepository = userPreferencesRepository
     )
 }

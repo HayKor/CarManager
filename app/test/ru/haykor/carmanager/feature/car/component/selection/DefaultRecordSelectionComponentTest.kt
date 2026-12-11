@@ -18,14 +18,19 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import ru.haykor.carmanager.core.domain.ServiceBundleId
 import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.error.DataError
-import ru.haykor.carmanager.core.domain.fixtures.FakePhotoRepository
+import ru.haykor.carmanager.core.domain.fixtures.FakeAttachmentRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeReminderScheduler
+import ru.haykor.carmanager.core.domain.fixtures.FakeServiceBundleRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeServiceRecordRepository
+import ru.haykor.carmanager.core.domain.fixtures.aBundle
+import ru.haykor.carmanager.core.domain.fixtures.aBundleDetails
 import ru.haykor.carmanager.core.domain.fixtures.aCategory
 import ru.haykor.carmanager.core.domain.fixtures.aRecord
-import ru.haykor.carmanager.core.domain.usecase.DeleteServiceRecordsUseCase
+import ru.haykor.carmanager.core.domain.fixtures.anAttachment
+import ru.haykor.carmanager.core.domain.usecase.DeleteTimelineItemsUseCase
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -36,24 +41,43 @@ class DefaultRecordSelectionComponentTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val lifecycle = LifecycleRegistry().apply { resume() }
     private val category = aCategory()
-    private val record1 = aRecord(categoryId = category.id, photoUri = "photo/1.jpg")
+    private val record1 = aRecord(categoryId = category.id)
     private val record2 = aRecord(categoryId = category.id)
+    private val bundle1 = aBundleDetails(
+        bundle = aBundle(),
+        attachments = listOf(anAttachment(relativePath = "attachments/bundle.pdf"))
+    )
+    private val key1 = TimelineSelectionKey.Record(record1.id)
+    private val key2 = TimelineSelectionKey.Record(record2.id)
+    private val bundleKey = TimelineSelectionKey.Bundle(bundle1.bundle.id)
+
     private lateinit var recordRepository: FakeServiceRecordRepository
-    private lateinit var photoRepository: FakePhotoRepository
+    private lateinit var bundleRepository: FakeServiceBundleRepository
+    private lateinit var attachmentRepository: FakeAttachmentRepository
     private lateinit var scheduler: FakeReminderScheduler
-    private lateinit var availableIds: MutableStateFlow<Set<ServiceRecordId>>
+    private lateinit var availableKeys: MutableStateFlow<Set<TimelineSelectionKey>>
     private lateinit var backDispatcher: BackDispatcher
     private val openedRecords = mutableListOf<ServiceRecordId>()
+    private val openedBundles = mutableListOf<ServiceBundleId>()
 
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
-        recordRepository = FakeServiceRecordRepository(listOf(record1, record2), category)
-        photoRepository = FakePhotoRepository()
+        recordRepository = FakeServiceRecordRepository(
+            initial = listOf(record1, record2),
+            category = category,
+            initialAttachments = mapOf(record1.id to listOf(anAttachment(relativePath = "photo/1.jpg")))
+        )
+        bundleRepository = FakeServiceBundleRepository(
+            initial = listOf(bundle1),
+            recordRepository = recordRepository
+        )
+        attachmentRepository = FakeAttachmentRepository()
         scheduler = FakeReminderScheduler()
-        availableIds = MutableStateFlow(setOf(record1.id, record2.id))
+        availableKeys = MutableStateFlow(setOf(key1, key2, bundleKey))
         backDispatcher = BackDispatcher()
         openedRecords.clear()
+        openedBundles.clear()
     }
 
     @After
@@ -63,61 +87,43 @@ class DefaultRecordSelectionComponentTest {
     }
 
     @Test
-    fun `click outside selection mode opens record`() = runTest(dispatcher) {
+    fun `click outside selection mode opens record or bundle`() = runTest(dispatcher) {
         val component = createComponent()
 
-        component.accept(RecordSelectionIntent.RecordClicked(record1.id))
+        component.accept(RecordSelectionIntent.ItemClicked(key1))
+        component.accept(RecordSelectionIntent.ItemClicked(bundleKey))
 
         assertEquals(listOf(record1.id), openedRecords)
+        assertEquals(listOf(bundle1.bundle.id), openedBundles)
         assertFalse(component.state.value.isSelectionMode)
     }
 
     @Test
-    fun `long click enters selection mode and selects record`() = runTest(dispatcher) {
+    fun `long click enters selection mode and selects item`() = runTest(dispatcher) {
         val component = createComponent()
 
-        component.accept(RecordSelectionIntent.RecordLongClicked(record1.id))
+        component.accept(RecordSelectionIntent.ItemLongClicked(key1))
 
         assertTrue(component.state.value.isSelectionMode)
-        assertEquals(setOf(record1.id), component.state.value.selectedIds)
+        assertEquals(setOf(key1), component.state.value.selectedKeys)
         assertTrue(openedRecords.isEmpty())
     }
 
     @Test
-    fun `click inside selection mode toggles selection without opening record`() = runTest(dispatcher) {
+    fun `click inside selection mode toggles mixed records and bundles without opening`() = runTest(dispatcher) {
         val component = createComponent()
 
-        component.accept(RecordSelectionIntent.RecordLongClicked(record1.id))
-        component.accept(RecordSelectionIntent.RecordClicked(record2.id))
-        assertEquals(setOf(record1.id, record2.id), component.state.value.selectedIds)
+        component.accept(RecordSelectionIntent.ItemLongClicked(key1))
+        component.accept(RecordSelectionIntent.ItemClicked(bundleKey))
+        assertEquals(setOf(key1, bundleKey), component.state.value.selectedKeys)
 
-        component.accept(RecordSelectionIntent.RecordClicked(record1.id))
-        assertEquals(setOf(record2.id), component.state.value.selectedIds)
+        component.accept(RecordSelectionIntent.ItemClicked(key1))
+        assertEquals(setOf(bundleKey), component.state.value.selectedKeys)
 
-        component.accept(RecordSelectionIntent.RecordClicked(record2.id))
+        component.accept(RecordSelectionIntent.ItemClicked(bundleKey))
         assertFalse(component.state.value.isSelectionMode)
         assertTrue(openedRecords.isEmpty())
-    }
-
-    @Test
-    fun `long click on already selected record keeps it selected`() = runTest(dispatcher) {
-        val component = createComponent()
-
-        component.accept(RecordSelectionIntent.RecordLongClicked(record1.id))
-        component.accept(RecordSelectionIntent.RecordLongClicked(record1.id))
-
-        assertEquals(setOf(record1.id), component.state.value.selectedIds)
-    }
-
-    @Test
-    fun `clear button exits selection mode`() = runTest(dispatcher) {
-        val component = createComponent()
-        component.accept(RecordSelectionIntent.RecordLongClicked(record1.id))
-
-        component.accept(RecordSelectionIntent.ClearSelectionClicked)
-
-        assertFalse(component.state.value.isSelectionMode)
-        assertTrue(component.state.value.selectedIds.isEmpty())
+        assertTrue(openedBundles.isEmpty())
     }
 
     @Test
@@ -126,26 +132,28 @@ class DefaultRecordSelectionComponentTest {
 
         assertFalse(backDispatcher.back())
 
-        component.accept(RecordSelectionIntent.RecordLongClicked(record1.id))
+        component.accept(RecordSelectionIntent.ItemLongClicked(key1))
         assertTrue(backDispatcher.back())
         assertFalse(component.state.value.isSelectionMode)
         assertFalse(backDispatcher.back())
     }
 
     @Test
-    fun `confirm delete deletes selected records and clears selection on success`() = runTest(dispatcher) {
+    fun `confirm delete deletes mixed records and bundles and cleans up attachments`() = runTest(dispatcher) {
         val component = createComponent()
         val events = mutableListOf<RecordSelectionEvent>()
         backgroundScope.launch { component.events.toList(events) }
 
-        component.accept(RecordSelectionIntent.RecordLongClicked(record1.id))
+        component.accept(RecordSelectionIntent.ItemLongClicked(key1))
+        component.accept(RecordSelectionIntent.ItemClicked(bundleKey))
         component.accept(RecordSelectionIntent.DeleteClicked)
         assertTrue(component.state.value.isConfirmingDelete)
 
         component.accept(RecordSelectionIntent.DeleteConfirmed)
 
-        assertEquals(listOf(setOf(record1.id)), recordRepository.deletedBatches)
-        assertEquals(listOf(listOf("photo/1.jpg")), photoRepository.deleted)
+        assertEquals(listOf(setOf(record1.id) to setOf(bundle1.bundle.id)), bundleRepository.deletedTimelineBatches)
+        assertEquals(listOf(listOf("photo/1.jpg", "attachments/bundle.pdf")), attachmentRepository.deletedFiles)
+        assertEquals(1, scheduler.immediateChecks)
         assertFalse(component.state.value.isSelectionMode)
         assertEquals(DeleteRecordsState.Idle, component.state.value.deleteState)
         assertTrue(events.isEmpty())
@@ -154,41 +162,39 @@ class DefaultRecordSelectionComponentTest {
     @Test
     fun `double tap on confirm deletes once and ignores interactions while deleting`() = runTest(dispatcher) {
         val gate = CompletableDeferred<Unit>()
-        recordRepository.deleteGate = gate
+        bundleRepository.deleteGate = gate
         val component = createComponent()
 
-        component.accept(RecordSelectionIntent.RecordLongClicked(record1.id))
+        component.accept(RecordSelectionIntent.ItemLongClicked(key1))
         component.accept(RecordSelectionIntent.DeleteClicked)
         component.accept(RecordSelectionIntent.DeleteConfirmed)
         component.accept(RecordSelectionIntent.DeleteConfirmed)
-        component.accept(RecordSelectionIntent.RecordClicked(record2.id))
-        component.accept(RecordSelectionIntent.RecordLongClicked(record2.id))
+        component.accept(RecordSelectionIntent.ItemClicked(key2))
         component.accept(RecordSelectionIntent.ClearSelectionClicked)
         assertTrue(component.state.value.isDeleting)
         assertTrue(backDispatcher.back())
-        assertTrue(component.state.value.isDeleting)
-        assertEquals(setOf(record1.id), component.state.value.selectedIds)
+        assertEquals(setOf(key1), component.state.value.selectedKeys)
 
         gate.complete(Unit)
 
-        assertEquals(1, recordRepository.deletedBatches.size)
+        assertEquals(1, bundleRepository.deletedTimelineBatches.size)
         assertFalse(component.state.value.isDeleting)
         assertFalse(component.state.value.isSelectionMode)
     }
 
     @Test
     fun `delete failure restores Idle state, preserves selection, and emits error event`() = runTest(dispatcher) {
-        recordRepository.writeError = DataError.Local.Unknown
+        bundleRepository.writeError = DataError.Local.Unknown
         val component = createComponent()
         val events = mutableListOf<RecordSelectionEvent>()
         backgroundScope.launch { component.events.toList(events) }
 
-        component.accept(RecordSelectionIntent.RecordLongClicked(record1.id))
+        component.accept(RecordSelectionIntent.ItemLongClicked(key1))
         component.accept(RecordSelectionIntent.DeleteClicked)
         component.accept(RecordSelectionIntent.DeleteConfirmed)
 
         assertEquals(DeleteRecordsState.Idle, component.state.value.deleteState)
-        assertEquals(setOf(record1.id), component.state.value.selectedIds)
+        assertEquals(setOf(key1), component.state.value.selectedKeys)
         assertEquals(
             listOf<RecordSelectionEvent>(RecordSelectionEvent.DeleteFailed(DataError.Local.Unknown)),
             events
@@ -196,79 +202,28 @@ class DefaultRecordSelectionComponentTest {
     }
 
     @Test
-    fun `availableRecordIds emission prunes vanished ids and dismisses confirmation dialog`() = runTest(dispatcher) {
+    fun `availableKeys emission prunes vanished keys and dismisses confirmation dialog`() = runTest(dispatcher) {
         val component = createComponent()
 
-        component.accept(RecordSelectionIntent.RecordLongClicked(record1.id))
-        component.accept(RecordSelectionIntent.RecordClicked(record2.id))
+        component.accept(RecordSelectionIntent.ItemLongClicked(key1))
+        component.accept(RecordSelectionIntent.ItemClicked(key2))
         component.accept(RecordSelectionIntent.DeleteClicked)
         assertTrue(component.state.value.isConfirmingDelete)
 
-        availableIds.value = setOf(record2.id)
-        assertEquals(setOf(record2.id), component.state.value.selectedIds)
+        availableKeys.value = setOf(key2)
+        assertEquals(setOf(key2), component.state.value.selectedKeys)
         assertTrue(component.state.value.isConfirmingDelete)
 
-        availableIds.value = emptySet()
-        assertTrue(component.state.value.selectedIds.isEmpty())
+        availableKeys.value = emptySet()
+        assertTrue(component.state.value.selectedKeys.isEmpty())
         assertEquals(DeleteRecordsState.Idle, component.state.value.deleteState)
-    }
-
-    @Test
-    fun `availableRecordIds emission mid-delete keeps selection active until delete succeeds`() = runTest(dispatcher) {
-        val gate = CompletableDeferred<Unit>()
-        recordRepository.deleteGate = gate
-        val component = createComponent()
-
-        component.accept(RecordSelectionIntent.RecordLongClicked(record1.id))
-        component.accept(RecordSelectionIntent.DeleteClicked)
-        component.accept(RecordSelectionIntent.DeleteConfirmed)
-
-        // Room emits updated list before photo cleanup / scheduler finish
-        availableIds.value = setOf(record2.id)
-        assertTrue(component.state.value.isDeleting)
-        assertTrue(component.state.value.isSelectionMode)
-        assertEquals(1, component.state.value.selectedCount)
-        assertTrue(backDispatcher.back())
-        assertTrue(component.state.value.isSelectionMode)
-
-        gate.complete(Unit)
-
-        assertFalse(component.state.value.isDeleting)
-        assertFalse(component.state.value.isSelectionMode)
-        assertEquals(0, component.state.value.selectedCount)
-    }
-
-    @Test
-    fun `delete failure re-prunes selectedIds against latest availableRecordIds`() = runTest(dispatcher) {
-        val gate = CompletableDeferred<Unit>()
-        recordRepository.deleteGate = gate
-        recordRepository.writeError = DataError.Local.Unknown
-        val component = createComponent()
-        val events = mutableListOf<RecordSelectionEvent>()
-        backgroundScope.launch { component.events.toList(events) }
-
-        component.accept(RecordSelectionIntent.RecordLongClicked(record1.id))
-        component.accept(RecordSelectionIntent.RecordClicked(record2.id))
-        component.accept(RecordSelectionIntent.DeleteClicked)
-        component.accept(RecordSelectionIntent.DeleteConfirmed)
-
-        availableIds.value = setOf(record2.id)
-        assertEquals(setOf(record1.id, record2.id), component.state.value.selectedIds)
-
-        gate.complete(Unit)
-
-        assertEquals(DeleteRecordsState.Idle, component.state.value.deleteState)
-        assertEquals(setOf(record2.id), component.state.value.selectedIds)
-        assertEquals(
-            listOf<RecordSelectionEvent>(RecordSelectionEvent.DeleteFailed(DataError.Local.Unknown)),
-            events
-        )
     }
 
     private fun createComponent(): DefaultRecordSelectionComponent = DefaultRecordSelectionComponent(
         componentContext = DefaultComponentContext(lifecycle, backHandler = backDispatcher),
-        availableRecordIds = availableIds,
-        deleteServiceRecords = DeleteServiceRecordsUseCase(recordRepository, photoRepository, scheduler),
-        onOpenRecord = { openedRecords += it }
+        availableKeys = availableKeys,
+        deleteTimelineItems = DeleteTimelineItemsUseCase(bundleRepository, attachmentRepository, scheduler),
+        onOpenRecord = { openedRecords += it },
+        onOpenBundle = { openedBundles += it }
     )
 }

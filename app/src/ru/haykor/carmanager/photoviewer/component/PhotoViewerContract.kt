@@ -4,14 +4,20 @@ import com.arkivanov.decompose.ComponentContext
 import kotlinx.coroutines.flow.Flow
 
 interface PhotoViewerComponent {
-    val photoPath: String
+    val paths: List<String>
+    val initialIndex: Int
     val events: Flow<PhotoViewerEvent>
 
-    fun save()
+    fun save(index: Int)
     fun back()
 
     fun interface Factory {
-        fun create(ctx: ComponentContext, photoPath: String, onBack: () -> Unit): PhotoViewerComponent
+        fun create(
+            ctx: ComponentContext,
+            paths: List<String>,
+            initialIndex: Int,
+            onBack: () -> Unit
+        ): PhotoViewerComponent
     }
 }
 

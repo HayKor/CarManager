@@ -11,11 +11,14 @@ import org.junit.Test
 import ru.haykor.carmanager.core.data.local.AppDatabase
 import ru.haykor.carmanager.core.data.local.BundledSqliteNative
 import ru.haykor.carmanager.core.data.local.entity.car.CarEntity
+import ru.haykor.carmanager.core.data.local.entity.service.AttachmentEntity
 import ru.haykor.carmanager.core.data.local.entity.service.ServiceCategoryEntity
 import ru.haykor.carmanager.core.data.local.entity.service.ServiceRecordEntity
+import ru.haykor.carmanager.core.domain.AttachmentId
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.ServiceRecordId
+import ru.haykor.carmanager.core.domain.model.AttachmentKind
 import ru.haykor.carmanager.core.result.DataResult
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -39,7 +42,7 @@ class DefaultServiceRecordRepositoryTest {
             .setQueryCoroutineContext(Dispatchers.IO)
             .build()
         repository = DefaultServiceRecordRepository(database.serviceRecordDao(), FixedClock(NOW))
-        searchRepository = DefaultSearchRepository(database.carDao())
+        searchRepository = DefaultSearchRepository(database.carDao(), database.serviceBundleDao())
         runBlocking {
             database.carDao().insert(
                 CarEntity(
@@ -69,15 +72,15 @@ class DefaultServiceRecordRepositoryTest {
     }
 
     @Test
-    fun `deleteAll deletes targets atomically, leaves others, and returns non-null photoUris`() = runBlocking {
-        val withPhoto = insertRecord(photoUri = "photo/1.jpg", note = "oil change")
-        val withoutPhoto = insertRecord(photoUri = null, note = "brake pads")
-        val survivor = insertRecord(photoUri = "photo/keep.jpg", note = "coolant flush")
+    fun `deleteAll deletes targets atomically, leaves others, and returns attachment paths`() = runBlocking {
+        val withAttachment = insertRecord(attachmentPath = "attachments/1.jpg", note = "oil change")
+        val withoutAttachment = insertRecord(attachmentPath = null, note = "brake pads")
+        val survivor = insertRecord(attachmentPath = "attachments/keep.jpg", note = "coolant flush")
 
-        val result = repository.deleteAll(setOf(withPhoto.id, withoutPhoto.id))
+        val result = repository.deleteAll(setOf(withAttachment.id, withoutAttachment.id))
 
-        val deletedPhotos = assertIs<DataResult.Success<List<String>>>(result).data
-        assertEquals(listOf("photo/1.jpg"), deletedPhotos)
+        val deletedPaths = assertIs<DataResult.Success<List<String>>>(result).data
+        assertEquals(listOf("attachments/1.jpg"), deletedPaths)
         val remainingIds = database.serviceRecordDao().getAll().map { it.id }
         assertEquals(listOf(survivor.id), remainingIds)
     }
@@ -110,18 +113,27 @@ class DefaultServiceRecordRepositoryTest {
     @Test
     fun `deleteAll chunks more than 500 ids without hitting SQLite parameter limit`() = runBlocking {
         val targets = (1..600).map { index ->
-            insertRecord(photoUri = if (index % 2 == 0) "photo/$index.jpg" else null, note = "record $index")
+            insertRecord(
+                attachmentPath = if (index % 2 ==
+                    0
+                ) {
+                    "attachments/$index.jpg"
+                } else {
+                    null
+                },
+                note = "record $index"
+            )
         }
-        val survivor = insertRecord(photoUri = "photo/survivor.jpg", note = "survivor")
+        val survivor = insertRecord(attachmentPath = "attachments/survivor.jpg", note = "survivor")
 
         val result = repository.deleteAll(targets.mapTo(hashSetOf()) { it.id })
 
-        val deletedPhotos = assertIs<DataResult.Success<List<String>>>(result).data
-        assertEquals(300, deletedPhotos.size)
+        val deletedPaths = assertIs<DataResult.Success<List<String>>>(result).data
+        assertEquals(300, deletedPaths.size)
         assertEquals(listOf(survivor.id), database.serviceRecordDao().getAll().map { it.id })
     }
 
-    private suspend fun insertRecord(photoUri: String? = null, note: String? = null): ServiceRecordEntity {
+    private suspend fun insertRecord(attachmentPath: String? = null, note: String? = null): ServiceRecordEntity {
         val entity = ServiceRecordEntity(
             id = ServiceRecordId.random(),
             carId = carId,
@@ -129,12 +141,29 @@ class DefaultServiceRecordRepositoryTest {
             price = null,
             categoryId = categoryId,
             note = note,
-            photoUri = photoUri,
             date = NOW,
             createdAt = NOW,
             updatedAt = NOW
         )
         database.serviceRecordDao().insert(entity)
+        if (attachmentPath != null) {
+            database.attachmentDao().insertAll(
+                listOf(
+                    AttachmentEntity(
+                        id = AttachmentId.random(),
+                        recordId = entity.id,
+                        bundleId = null,
+                        sortOrder = 0,
+                        kind = AttachmentKind.IMAGE,
+                        mimeType = "image/jpeg",
+                        displayName = "file.jpg",
+                        sizeBytes = 100L,
+                        relativePath = attachmentPath,
+                        createdAt = NOW
+                    )
+                )
+            )
+        }
         return entity
     }
 

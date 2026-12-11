@@ -4,7 +4,7 @@ import androidx.compose.runtime.Immutable
 import ru.haykor.carmanager.core.domain.error.DataError
 import ru.haykor.carmanager.core.domain.model.Car
 import ru.haykor.carmanager.core.domain.model.ReminderStatus
-import ru.haykor.carmanager.core.domain.model.ServiceRecordDetails
+import ru.haykor.carmanager.core.domain.model.ServiceTimelineItem
 
 @Immutable
 data class CarState(
@@ -26,7 +26,7 @@ sealed interface CarSection {
 
 sealed interface RecordsSection {
     data object Loading : RecordsSection
-    data class Loaded(val records: List<ServiceRecordDetails>) : RecordsSection
+    data class Loaded(val items: List<ServiceTimelineItem>) : RecordsSection
 }
 
 sealed interface RemindersSection {
@@ -43,6 +43,7 @@ sealed interface MileageDialog {
 sealed interface CarIntent {
     data object EditCarClicked : CarIntent
     data object CreateRecordClicked : CarIntent
+    data object CreateBundleClicked : CarIntent
     data object BackClicked : CarIntent
 
     data object ReminderRulesClicked : CarIntent
@@ -65,7 +66,7 @@ sealed interface CarEvent {
 sealed interface CarMutation {
     data object CarNotFound : CarMutation
     data class CarLoaded(val car: Car) : CarMutation
-    data class RecordsLoaded(val records: List<ServiceRecordDetails>) : CarMutation
+    data class RecordsLoaded(val items: List<ServiceTimelineItem>) : CarMutation
     data class RemindersLoaded(val items: List<ReminderStatus>) : CarMutation
     data class SnoozedUntilChanged(val until: Long?) : CarMutation
     data class SnoozeSucceeded(val until: Long?) : CarMutation
@@ -85,7 +86,7 @@ object CarReducer {
     fun reduce(state: CarState, mutation: CarMutation): CarState = when (mutation) {
         is CarMutation.CarLoaded -> state.copy(carSection = CarSection.Loaded(mutation.car))
 
-        is CarMutation.RecordsLoaded -> state.copy(recordsSection = RecordsSection.Loaded(mutation.records))
+        is CarMutation.RecordsLoaded -> state.copy(recordsSection = RecordsSection.Loaded(mutation.items))
 
         is CarMutation.RemindersLoaded -> state.copy(remindersSection = RemindersSection.Loaded(mutation.items))
 

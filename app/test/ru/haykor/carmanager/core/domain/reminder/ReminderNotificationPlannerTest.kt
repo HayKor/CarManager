@@ -38,7 +38,6 @@ class ReminderNotificationPlannerTest {
             price = null,
             categoryId = category.id,
             note = null,
-            photoUri = null,
             date = 0,
             createdAt = 0,
             updatedAt = 0

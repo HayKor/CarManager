@@ -260,7 +260,7 @@ private fun SearchResultsList(groups: List<CarSearchResult>, onIntent: (SearchIn
             stickyHeader(key = "car_${group.car.id.value}") {
                 SearchCarHeader(
                     car = group.car,
-                    hasRecords = group.records.isNotEmpty(),
+                    hasRecords = !group.isEmpty,
                     onClick = { onIntent(SearchIntent.CarClicked(group.car.id)) },
                     modifier = Modifier
                         .padding(bottom = CmSegmentedGap / 2)
@@ -268,19 +268,42 @@ private fun SearchResultsList(groups: List<CarSearchResult>, onIntent: (SearchIn
                 )
             }
 
+            val timeline = group.timelineItems
             itemsIndexed(
-                items = group.records,
-                key = { _, record -> record.record.id.value }
-            ) { index, record ->
-                ServiceRecordRow(
-                    record = record,
-                    shapes = cmSegmentedShape(index + 1, group.records.size + 1),
-                    onClick = { onIntent(SearchIntent.RecordClicked(record.record.id)) },
-                    modifier = Modifier
-                        .sharedBounds(key = record.record.id.value)
-                        .padding(bottom = CmSegmentedGap / 2)
-                        .cmAnimateItem()
-                )
+                items = timeline,
+                key = { _, item ->
+                    when (item) {
+                        is ServiceTimelineItem.SingleRecord -> "record_${item.details.record.id.value}"
+                        is ServiceTimelineItem.Bundle -> "bundle_${item.details.bundle.id.value}"
+                    }
+                }
+            ) { index, item ->
+                val shapes = cmSegmentedShape(index + 1, timeline.size + 1)
+                when (item) {
+                    is ServiceTimelineItem.SingleRecord -> {
+                        ServiceRecordRow(
+                            record = item.details,
+                            shapes = shapes,
+                            onClick = { onIntent(SearchIntent.RecordClicked(item.details.record.id)) },
+                            modifier = Modifier
+                                .sharedBounds(key = item.details.record.id.value)
+                                .padding(bottom = CmSegmentedGap / 2)
+                                .cmAnimateItem()
+                        )
+                    }
+
+                    is ServiceTimelineItem.Bundle -> {
+                        ServiceBundleCard(
+                            bundle = item.details,
+                            shapes = shapes,
+                            onClick = { onIntent(SearchIntent.BundleClicked(item.details.bundle.id)) },
+                            modifier = Modifier
+                                .sharedBounds(key = item.details.bundle.id.value)
+                                .padding(bottom = CmSegmentedGap / 2)
+                                .cmAnimateItem()
+                        )
+                    }
+                }
             }
         }
     }
@@ -597,7 +620,6 @@ private val previewRecord = ServiceRecordDetails(
         price = 1500,
         categoryId = ServiceCategoryId.random(),
         note = "Replaced oil and oil filter",
-        photoUri = null,
         date = 0L,
         createdAt = 0L,
         updatedAt = 0L

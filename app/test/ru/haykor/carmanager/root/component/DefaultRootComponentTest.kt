@@ -19,6 +19,7 @@ import ru.haykor.carmanager.core.domain.fixtures.FakeUserPreferencesRepository
 import ru.haykor.carmanager.core.domain.model.Currency
 import ru.haykor.carmanager.core.domain.model.DistanceUnit
 import ru.haykor.carmanager.core.domain.model.FormatSettings
+import ru.haykor.carmanager.feature.bundleEditor.component.BundleEditorComponent
 import ru.haykor.carmanager.feature.car.component.CarComponent
 import ru.haykor.carmanager.feature.carEditor.component.CarEditorComponent
 import ru.haykor.carmanager.feature.categories.component.CategoriesComponent
@@ -99,15 +100,17 @@ class DefaultRootComponentTest {
             }
         },
         garageFactory = GarageComponent.Factory { _, _, _ -> error("Unused in test") },
-        searchFactory = SearchComponent.Factory { _, _, _ -> error("Unused in test") },
+        searchFactory = SearchComponent.Factory { _, _, _, _ -> error("Unused in test") },
         settingsFactory = SettingsComponent.Factory { _, _, _ -> error("Unused in test") },
         remindersSettingsFactory = RemindersSettingsComponent.Factory { _, _ -> error("Unused in test") },
         categoriesFactory = CategoriesComponent.Factory { _, _ -> error("Unused in test") },
         carRemindersFactory = CarRemindersComponent.Factory { _, _, _ -> error("Unused in test") },
-        carFactory = CarComponent.Factory { _, _, _, _, _, _, _ -> error("Unused in test") },
+        carFactory = CarComponent.Factory { _, _, _, _, _, _, _, _, _ -> error("Unused in test") },
         carEditorFactory = CarEditorComponent.Factory { _, _, _ -> error("Unused in test") },
-        serviceEditorFactory = ServiceEditorComponent.Factory { _, _, _, _ -> error("Unused in test") },
-        photoViewerFactory = PhotoViewerComponent.Factory { _, _, _ -> error("Unused in test") },
+        serviceEditorFactory = ServiceEditorComponent.Factory { _, _, _, _, _ -> error("Unused in test") },
+        bundleEditorFactory = BundleEditorComponent.Factory { _, _, _, _, _ -> error("Unused in test") },
+        photoViewerFactory = PhotoViewerComponent.Factory { _, _, _, _ -> error("Unused in test") },
+        onOpenPdf = { false },
         userPreferencesRepository = repository
     )
 }

@@ -11,6 +11,7 @@ dependencies:
   - //core/resources
   - //core/ui
   # features
+  - //feature/bundleEditor: exported
   - //feature/car: exported
   - //feature/carEditor: exported
   - //feature/categories: exported

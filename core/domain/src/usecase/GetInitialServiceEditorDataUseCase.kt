@@ -2,6 +2,7 @@ package ru.haykor.carmanager.core.domain.usecase
 
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.first
+import ru.haykor.carmanager.core.domain.model.Attachment
 import ru.haykor.carmanager.core.domain.model.Car
 import ru.haykor.carmanager.core.domain.model.EditorMode
 import ru.haykor.carmanager.core.domain.model.ReminderRule
@@ -53,7 +54,7 @@ class GetInitialServiceEditorDataUseCase(
                 val recordDetails = records.observeById(mode.recordId).first() ?: return null
                 val car = cars.observeCar(recordDetails.record.carId).first() ?: return null
                 ServiceEditorData(
-                    input = recordDetails.record.toFormInput(),
+                    input = recordDetails.record.toFormInput(recordDetails.attachments),
                     car = car,
                     categories = allCategories,
                     rules = allRules
@@ -62,13 +63,13 @@ class GetInitialServiceEditorDataUseCase(
         }
     }
 
-    private fun ServiceRecord.toFormInput() = ServiceRecordFormInput(
+    private fun ServiceRecord.toFormInput(attachments: List<Attachment>) = ServiceRecordFormInput(
         carId = carId,
         categoryId = categoryId,
         atMileage = atMileage.toString(),
         price = price?.toString() ?: "",
         note = note.orEmpty(),
-        photoUri = photoUri,
+        attachments = attachments,
         date = date,
         nextDueKm = nextDueKm?.toString() ?: "",
         nextDueDate = nextDueDate

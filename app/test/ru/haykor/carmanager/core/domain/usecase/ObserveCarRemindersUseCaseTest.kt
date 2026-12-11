@@ -73,7 +73,6 @@ class ObserveCarRemindersUseCaseTest {
                 price = null,
                 categoryId = oil.id,
                 note = null,
-                photoUri = null,
                 date = 1_000
             )
         )
