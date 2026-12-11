@@ -22,6 +22,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import ru.haykor.carmanager.core.domain.CarId
+import ru.haykor.carmanager.core.domain.ServiceBundleId
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.error.DataError
@@ -249,21 +250,26 @@ class DefaultSearchComponentTest {
     }
 
     @Test
-    fun `car and record clicks call callbacks`() {
+    fun `car, record, and bundle clicks call callbacks`() {
         val openedCars = mutableListOf<CarId>()
         val openedRecords = mutableListOf<ServiceRecordId>()
+        val openedBundles = mutableListOf<ServiceBundleId>()
         val component = createComponent(
             onOpenCar = openedCars::add,
-            onOpenRecord = openedRecords::add
+            onOpenRecord = openedRecords::add,
+            onOpenBundle = openedBundles::add
         )
         val carId = CarId("car")
         val recordId = ServiceRecordId("record")
+        val bundleId = ServiceBundleId("bundle")
 
         component.accept(SearchIntent.CarClicked(carId))
         component.accept(SearchIntent.RecordClicked(recordId))
+        component.accept(SearchIntent.BundleClicked(bundleId))
 
         assertEquals(listOf(carId), openedCars)
         assertEquals(listOf(recordId), openedRecords)
+        assertEquals(listOf(bundleId), openedBundles)
     }
 
     @Test
@@ -310,7 +316,8 @@ class DefaultSearchComponentTest {
         carRepository: FakeCarRepository = this.carRepository,
         categoryRepository: FakeServiceCategoryRepository = this.categoryRepository,
         onOpenCar: (CarId) -> Unit = {},
-        onOpenRecord: (ServiceRecordId) -> Unit = {}
+        onOpenRecord: (ServiceRecordId) -> Unit = {},
+        onOpenBundle: (ServiceBundleId) -> Unit = {}
     ) = DefaultSearchComponent(
         componentContext = DefaultComponentContext(LifecycleRegistry()),
         searchCarsRecords = SearchCarsRecordsUseCase(repository),
@@ -318,6 +325,7 @@ class DefaultSearchComponentTest {
         categoryRepository = categoryRepository,
         clock = clock,
         onOpenCar = onOpenCar,
-        onOpenRecord = onOpenRecord
+        onOpenRecord = onOpenRecord,
+        onOpenBundle = onOpenBundle
     )
 }

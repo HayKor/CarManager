@@ -2,6 +2,7 @@ package ru.haykor.carmanager.feature.search.component
 
 import androidx.compose.runtime.Stable
 import ru.haykor.carmanager.core.domain.CarId
+import ru.haykor.carmanager.core.domain.ServiceBundleId
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.error.SearchError
@@ -43,6 +44,7 @@ sealed interface SearchIntent {
     data object ClearQueryClicked : SearchIntent
     data class CarClicked(val id: CarId) : SearchIntent
     data class RecordClicked(val id: ServiceRecordId) : SearchIntent
+    data class BundleClicked(val id: ServiceBundleId) : SearchIntent
 
     data object OpenFilters : SearchIntent
     data object DismissFilters : SearchIntent

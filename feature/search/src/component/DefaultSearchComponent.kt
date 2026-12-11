@@ -25,6 +25,7 @@ import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import ru.haykor.carmanager.core.domain.CarId
+import ru.haykor.carmanager.core.domain.ServiceBundleId
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.model.DateRange
@@ -47,7 +48,8 @@ class DefaultSearchComponent(
     private val categoryRepository: ServiceCategoryRepository,
     private val clock: Clock,
     private val onOpenCar: (CarId) -> Unit,
-    private val onOpenRecord: (ServiceRecordId) -> Unit
+    private val onOpenRecord: (ServiceRecordId) -> Unit,
+    private val onOpenBundle: (ServiceBundleId) -> Unit
 ) : SearchComponent,
     ComponentContext by componentContext {
 
@@ -81,6 +83,8 @@ class DefaultSearchComponent(
         is SearchIntent.CarClicked -> onOpenCar(intent.id)
 
         is SearchIntent.RecordClicked -> onOpenRecord(intent.id)
+
+        is SearchIntent.BundleClicked -> onOpenBundle(intent.id)
 
         SearchIntent.OpenFilters -> {
             val period = state.value.filters.period
@@ -248,7 +252,8 @@ class DefaultSearchComponentFactory(
     override fun create(
         ctx: ComponentContext,
         onOpenCar: (CarId) -> Unit,
-        onOpenRecord: (ServiceRecordId) -> Unit
+        onOpenRecord: (ServiceRecordId) -> Unit,
+        onOpenBundle: (ServiceBundleId) -> Unit
     ): SearchComponent = DefaultSearchComponent(
         componentContext = ctx,
         searchCarsRecords = searchCarsRecords,
@@ -256,6 +261,7 @@ class DefaultSearchComponentFactory(
         categoryRepository = categoryRepository,
         clock = clock,
         onOpenCar = onOpenCar,
-        onOpenRecord = onOpenRecord
+        onOpenRecord = onOpenRecord,
+        onOpenBundle = onOpenBundle
     )
 }

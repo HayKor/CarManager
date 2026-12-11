@@ -31,6 +31,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import ru.haykor.carmanager.*
+import ru.haykor.carmanager.core.designsystem.CmNavRow
 import ru.haykor.carmanager.core.designsystem.CmSectionHeader
 import ru.haykor.carmanager.core.designsystem.CmSegmentedColumn
 import ru.haykor.carmanager.core.designsystem.CmSegmentedGap
@@ -42,15 +43,19 @@ import ru.haykor.carmanager.core.designsystem.cmSegmentShape
 import ru.haykor.carmanager.core.designsystem.cmSegmentedShape
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.PlateCountry
+import ru.haykor.carmanager.core.domain.ServiceBundleId
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.model.Car
 import ru.haykor.carmanager.core.domain.model.ReminderLevel
 import ru.haykor.carmanager.core.domain.model.ReminderRule
 import ru.haykor.carmanager.core.domain.model.ReminderStatus
+import ru.haykor.carmanager.core.domain.model.ServiceBundle
+import ru.haykor.carmanager.core.domain.model.ServiceBundleDetails
 import ru.haykor.carmanager.core.domain.model.ServiceCategory
 import ru.haykor.carmanager.core.domain.model.ServiceRecord
 import ru.haykor.carmanager.core.domain.model.ServiceRecordDetails
+import ru.haykor.carmanager.core.domain.model.ServiceTimelineItem
 import ru.haykor.carmanager.core.presentation.coroutines.ObserveAsEvents
 import ru.haykor.carmanager.core.ui.*
 import ru.haykor.carmanager.core.ui.theme.AppTheme
@@ -60,6 +65,7 @@ import ru.haykor.carmanager.feature.car.component.selection.DeleteRecordsState
 import ru.haykor.carmanager.feature.car.component.selection.RecordSelectionEvent
 import ru.haykor.carmanager.feature.car.component.selection.RecordSelectionIntent
 import ru.haykor.carmanager.feature.car.component.selection.RecordSelectionState
+import ru.haykor.carmanager.feature.car.component.selection.TimelineSelectionKey
 import kotlin.math.absoluteValue
 
 // region composables
@@ -103,6 +109,7 @@ internal fun CarContent(
     onSelectionIntent: (RecordSelectionIntent) -> Unit = {}
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    var showAddSheet by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -117,8 +124,8 @@ internal fun CarContent(
         floatingActionButton = {
             if (!selectionState.isSelectionMode && !selectionState.isDeleting) {
                 ExtendedFloatingActionButton(
-                    onClick = { onIntent(CarIntent.CreateRecordClicked) },
-                    text = { Text("Record") },
+                    onClick = { showAddSheet = true },
+                    text = { Text(stringResource(Res.string.car_fab_add)) },
                     icon = {
                         Icon(
                             painterResource(Res.drawable.plus),
@@ -153,6 +160,73 @@ internal fun CarContent(
                 onSelectionIntent = onSelectionIntent,
                 modifier = Modifier.padding(innerPadding)
             )
+        }
+    }
+
+    if (showAddSheet) {
+        AddServiceModalSheet(
+            onDismiss = { showAddSheet = false },
+            onAddRecord = {
+                showAddSheet = false
+                onIntent(CarIntent.CreateRecordClicked)
+            },
+            onAddBundle = {
+                showAddSheet = false
+                onIntent(CarIntent.CreateBundleClicked)
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddServiceModalSheet(onDismiss: () -> Unit, onAddRecord: () -> Unit, onAddBundle: () -> Unit) {
+    val spacing = LocalSpacing.current
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.md)
+                .padding(bottom = spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
+            Text(
+                text = stringResource(Res.string.car_add_sheet_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = spacing.xs)
+            )
+            CmSegmentedColumn(
+                items = listOf<@Composable (ListItemShapes) -> Unit>(
+                    { shapes ->
+                        CmNavRow(
+                            onClick = onAddRecord,
+                            shapes = shapes,
+                            leadingContent = {
+                                Icon(painterResource(Res.drawable.build), contentDescription = null)
+                            },
+                            supportingContent = {
+                                Text(stringResource(Res.string.car_add_record_description))
+                            }
+                        ) {
+                            Text(stringResource(Res.string.car_add_record_title))
+                        }
+                    },
+                    { shapes ->
+                        CmNavRow(
+                            onClick = onAddBundle,
+                            shapes = shapes,
+                            leadingContent = {
+                                Icon(painterResource(Res.drawable.layers), contentDescription = null)
+                            },
+                            supportingContent = {
+                                Text(stringResource(Res.string.car_add_bundle_description))
+                            }
+                        ) {
+                            Text(stringResource(Res.string.car_add_bundle_title))
+                        }
+                    }
+                )
+            ) { render, shapes -> render(shapes) }
         }
     }
 }
@@ -324,7 +398,7 @@ private fun CarDetails(
     )
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = spacing.md, vertical = spacing.xs)
+        contentPadding = PaddingValues(start = spacing.md, end = spacing.md, top = spacing.xs, bottom = 88.dp)
     ) {
         item(key = "summary") {
             val summaryCards = buildList<@Composable (Shape) -> Unit> {
@@ -355,10 +429,10 @@ private fun CarDetails(
 
         recordsDetails(
             recordsSection = state.recordsSection,
-            selectedIds = selectionState.selectedIds,
+            selectedKeys = selectionState.selectedKeys,
             isSelectionMode = selectionState.isSelectionMode,
-            onRecordClick = { onSelectionIntent(RecordSelectionIntent.RecordClicked(it)) },
-            onRecordLongClick = { onSelectionIntent(RecordSelectionIntent.RecordLongClicked(it)) }
+            onItemClick = { onSelectionIntent(RecordSelectionIntent.ItemClicked(it)) },
+            onItemLongClick = { onSelectionIntent(RecordSelectionIntent.ItemLongClicked(it)) }
         )
     }
 }
@@ -507,32 +581,63 @@ private fun reminderLevelLabel(level: ReminderLevel): String = stringResource(
 
 fun LazyListScope.recordsDetails(
     recordsSection: RecordsSection,
-    selectedIds: Set<ServiceRecordId>,
+    selectedKeys: Set<TimelineSelectionKey>,
     isSelectionMode: Boolean,
-    onRecordClick: (ServiceRecordId) -> Unit,
-    onRecordLongClick: (ServiceRecordId) -> Unit
+    onItemClick: (TimelineSelectionKey) -> Unit,
+    onItemLongClick: (TimelineSelectionKey) -> Unit
 ) {
     item(key = "history_header") { CmSectionHeader(stringResource(Res.string.car_section_service_history)) }
 
     when (recordsSection) {
         is RecordsSection.Loaded -> {
-            if (recordsSection.records.isEmpty()) {
+            if (recordsSection.items.isEmpty()) {
                 item(key = "history_empty") { ServiceHistoryEmpty() }
             } else {
-                itemsIndexed(recordsSection.records, key = { _, record -> record.record.id.value }) { index, record ->
-                    val recordId = record.record.id
-                    ServiceRecordRow(
-                        record = record,
-                        shapes = cmSegmentedShape(index, recordsSection.records.size),
-                        selected = recordId in selectedIds,
-                        isSelectionMode = isSelectionMode,
-                        onClick = { onRecordClick(recordId) },
-                        onLongClick = { onRecordLongClick(recordId) },
-                        modifier = Modifier
-                            .sharedBounds(key = recordId.value)
-                            .padding(bottom = CmSegmentedGap)
-                            .cmAnimateItem()
-                    )
+                itemsIndexed(
+                    recordsSection.items,
+                    key = { _, item ->
+                        when (item) {
+                            is ServiceTimelineItem.SingleRecord -> "record_${item.details.record.id.value}"
+                            is ServiceTimelineItem.Bundle -> "bundle_${item.details.bundle.id.value}"
+                        }
+                    }
+                ) { index, item ->
+                    val shapes = cmSegmentedShape(index, recordsSection.items.size)
+                    when (item) {
+                        is ServiceTimelineItem.SingleRecord -> {
+                            val recordId = item.details.record.id
+                            val key = TimelineSelectionKey.Record(recordId)
+                            ServiceRecordRow(
+                                record = item.details,
+                                shapes = shapes,
+                                selected = key in selectedKeys,
+                                isSelectionMode = isSelectionMode,
+                                onClick = { onItemClick(key) },
+                                onLongClick = { onItemLongClick(key) },
+                                modifier = Modifier
+                                    .sharedBounds(key = recordId.value)
+                                    .padding(bottom = CmSegmentedGap)
+                                    .cmAnimateItem()
+                            )
+                        }
+
+                        is ServiceTimelineItem.Bundle -> {
+                            val bundleId = item.details.bundle.id
+                            val key = TimelineSelectionKey.Bundle(bundleId)
+                            ServiceBundleCard(
+                                bundle = item.details,
+                                shapes = shapes,
+                                selected = key in selectedKeys,
+                                isSelectionMode = isSelectionMode,
+                                onClick = { onItemClick(key) },
+                                onLongClick = { onItemLongClick(key) },
+                                modifier = Modifier
+                                    .sharedBounds(key = bundleId.value)
+                                    .padding(bottom = CmSegmentedGap)
+                                    .cmAnimateItem()
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -838,7 +943,6 @@ private val previewRecord = ServiceRecordDetails(
         price = 1500,
         categoryId = ServiceCategoryId.random(),
         note = "Replaced oil and oil filter",
-        photoUri = null,
         date = 0L,
         createdAt = 0L,
         updatedAt = 0L
@@ -875,7 +979,6 @@ private val previewRecordOther = ServiceRecordDetails(
         price = 2500,
         categoryId = ServiceCategoryId.random(),
         note = "Some scheduled maintenance",
-        photoUri = null,
         date = 50_000L,
         createdAt = 1L,
         updatedAt = 1L
@@ -883,6 +986,23 @@ private val previewRecordOther = ServiceRecordDetails(
     category = ServiceCategory(
         id = ServiceCategoryId.random(),
         name = "Scheduled Maintenance"
+    )
+)
+
+private val previewBundle = ServiceTimelineItem.Bundle(
+    ServiceBundleDetails(
+        bundle = ServiceBundle(
+            id = ServiceBundleId.random(),
+            carId = previewCar.id,
+            title = "60,000 km TO",
+            date = 60_000L,
+            atMileage = 125_000,
+            note = "Dealer visit",
+            totalPriceOverride = 12_000,
+            createdAt = 2L,
+            updatedAt = 2L
+        ),
+        items = listOf(previewRecord, previewRecordOther)
     )
 )
 
@@ -894,7 +1014,13 @@ private fun CarContentPreview() = AppTheme {
         carId = previewCar.id,
         state = CarState(
             carSection = CarSection.Loaded(previewCar),
-            recordsSection = RecordsSection.Loaded(listOf(previewRecord, previewRecordOther))
+            recordsSection = RecordsSection.Loaded(
+                listOf(
+                    previewBundle,
+                    ServiceTimelineItem.SingleRecord(previewRecord),
+                    ServiceTimelineItem.SingleRecord(previewRecordOther)
+                )
+            )
         ),
         onIntent = {}
     )
@@ -933,7 +1059,7 @@ private fun CarContentRemindersPreview() = AppTheme {
         carId = previewCar.id,
         state = CarState(
             carSection = CarSection.Loaded(previewCar),
-            recordsSection = RecordsSection.Loaded(listOf(previewRecord)),
+            recordsSection = RecordsSection.Loaded(listOf(ServiceTimelineItem.SingleRecord(previewRecord))),
             remindersSection = RemindersSection.Loaded(listOf(previewReminder))
         ),
         onIntent = {}
@@ -961,9 +1087,16 @@ private fun CarContentSelectionPreview() = AppTheme {
         carId = previewCar.id,
         state = CarState(
             carSection = CarSection.Loaded(previewCar),
-            recordsSection = RecordsSection.Loaded(listOf(previewRecord, previewRecordOther))
+            recordsSection = RecordsSection.Loaded(
+                listOf(
+                    ServiceTimelineItem.SingleRecord(previewRecord),
+                    ServiceTimelineItem.SingleRecord(previewRecordOther)
+                )
+            )
         ),
-        selectionState = RecordSelectionState(selectedIds = setOf(previewRecord.record.id)),
+        selectionState = RecordSelectionState(
+            selectedKeys = setOf(TimelineSelectionKey.Record(previewRecord.record.id))
+        ),
         onIntent = {}
     )
 }
@@ -975,10 +1108,18 @@ private fun CarContentDeleteRecordsDialogPreview() = AppTheme {
         carId = previewCar.id,
         state = CarState(
             carSection = CarSection.Loaded(previewCar),
-            recordsSection = RecordsSection.Loaded(listOf(previewRecord, previewRecordOther))
+            recordsSection = RecordsSection.Loaded(
+                listOf(
+                    ServiceTimelineItem.SingleRecord(previewRecord),
+                    ServiceTimelineItem.SingleRecord(previewRecordOther)
+                )
+            )
         ),
         selectionState = RecordSelectionState(
-            selectedIds = setOf(previewRecord.record.id, previewRecordOther.record.id),
+            selectedKeys = setOf(
+                TimelineSelectionKey.Record(previewRecord.record.id),
+                TimelineSelectionKey.Record(previewRecordOther.record.id)
+            ),
             deleteState = DeleteRecordsState.Confirming
         ),
         onIntent = {}

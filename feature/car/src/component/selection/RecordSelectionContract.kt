@@ -1,16 +1,22 @@
 package ru.haykor.carmanager.feature.car.component.selection
 
 import androidx.compose.runtime.Immutable
+import ru.haykor.carmanager.core.domain.ServiceBundleId
 import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.error.DataError
 
+sealed interface TimelineSelectionKey {
+    data class Record(val id: ServiceRecordId) : TimelineSelectionKey
+    data class Bundle(val id: ServiceBundleId) : TimelineSelectionKey
+}
+
 @Immutable
 data class RecordSelectionState(
-    val selectedIds: Set<ServiceRecordId> = emptySet(),
+    val selectedKeys: Set<TimelineSelectionKey> = emptySet(),
     val deleteState: DeleteRecordsState = DeleteRecordsState.Idle
 ) {
-    val isSelectionMode: Boolean get() = selectedIds.isNotEmpty()
-    val selectedCount: Int get() = selectedIds.size
+    val isSelectionMode: Boolean get() = selectedKeys.isNotEmpty()
+    val selectedCount: Int get() = selectedKeys.size
     val isConfirmingDelete: Boolean get() = deleteState == DeleteRecordsState.Confirming
     val isDeleting: Boolean get() = deleteState == DeleteRecordsState.Deleting
 }
@@ -22,8 +28,8 @@ sealed interface DeleteRecordsState {
 }
 
 sealed interface RecordSelectionIntent {
-    data class RecordClicked(val id: ServiceRecordId) : RecordSelectionIntent
-    data class RecordLongClicked(val id: ServiceRecordId) : RecordSelectionIntent
+    data class ItemClicked(val key: TimelineSelectionKey) : RecordSelectionIntent
+    data class ItemLongClicked(val key: TimelineSelectionKey) : RecordSelectionIntent
     data object ClearSelectionClicked : RecordSelectionIntent
     data object DeleteClicked : RecordSelectionIntent
     data object DeleteDismissed : RecordSelectionIntent
@@ -35,50 +41,50 @@ sealed interface RecordSelectionEvent {
 }
 
 sealed interface RecordSelectionMutation {
-    data class RecordSelected(val id: ServiceRecordId) : RecordSelectionMutation
-    data class RecordDeselected(val id: ServiceRecordId) : RecordSelectionMutation
+    data class ItemSelected(val key: TimelineSelectionKey) : RecordSelectionMutation
+    data class ItemDeselected(val key: TimelineSelectionKey) : RecordSelectionMutation
     data object SelectionCleared : RecordSelectionMutation
-    data class PrunedToAvailable(val availableIds: Set<ServiceRecordId>) : RecordSelectionMutation
+    data class PrunedToAvailable(val availableKeys: Set<TimelineSelectionKey>) : RecordSelectionMutation
     data class DeleteStateChanged(val deleteState: DeleteRecordsState) : RecordSelectionMutation
     data object DeleteSucceeded : RecordSelectionMutation
-    data class DeleteFailed(val availableIds: Set<ServiceRecordId>?) : RecordSelectionMutation
+    data class DeleteFailed(val availableKeys: Set<TimelineSelectionKey>?) : RecordSelectionMutation
 }
 
 object RecordSelectionReducer {
     fun reduce(state: RecordSelectionState, mutation: RecordSelectionMutation): RecordSelectionState = when (mutation) {
-        is RecordSelectionMutation.RecordSelected -> {
-            state.copy(selectedIds = state.selectedIds + mutation.id)
+        is RecordSelectionMutation.ItemSelected -> {
+            state.copy(selectedKeys = state.selectedKeys + mutation.key)
         }
 
-        is RecordSelectionMutation.RecordDeselected -> {
-            val remaining = state.selectedIds - mutation.id
+        is RecordSelectionMutation.ItemDeselected -> {
+            val remaining = state.selectedKeys - mutation.key
             if (remaining.isEmpty()) {
-                state.copy(selectedIds = emptySet(), deleteState = DeleteRecordsState.Idle)
+                state.copy(selectedKeys = emptySet(), deleteState = DeleteRecordsState.Idle)
             } else {
-                state.copy(selectedIds = remaining)
+                state.copy(selectedKeys = remaining)
             }
         }
 
         RecordSelectionMutation.SelectionCleared, RecordSelectionMutation.DeleteSucceeded -> {
-            state.copy(selectedIds = emptySet(), deleteState = DeleteRecordsState.Idle)
+            state.copy(selectedKeys = emptySet(), deleteState = DeleteRecordsState.Idle)
         }
 
         is RecordSelectionMutation.PrunedToAvailable -> {
             if (state.deleteState == DeleteRecordsState.Deleting) {
                 state
             } else {
-                val remaining = state.selectedIds.intersect(mutation.availableIds)
+                val remaining = state.selectedKeys.intersect(mutation.availableKeys)
                 val nextDeleteState = if (remaining.isEmpty() && state.deleteState == DeleteRecordsState.Confirming) {
                     DeleteRecordsState.Idle
                 } else {
                     state.deleteState
                 }
-                state.copy(selectedIds = remaining, deleteState = nextDeleteState)
+                state.copy(selectedKeys = remaining, deleteState = nextDeleteState)
             }
         }
 
         is RecordSelectionMutation.DeleteStateChanged -> {
-            if (mutation.deleteState == DeleteRecordsState.Confirming && state.selectedIds.isEmpty()) {
+            if (mutation.deleteState == DeleteRecordsState.Confirming && state.selectedKeys.isEmpty()) {
                 state
             } else {
                 state.copy(deleteState = mutation.deleteState)
@@ -86,8 +92,8 @@ object RecordSelectionReducer {
         }
 
         is RecordSelectionMutation.DeleteFailed -> {
-            val remaining = mutation.availableIds?.let { state.selectedIds.intersect(it) } ?: state.selectedIds
-            state.copy(selectedIds = remaining, deleteState = DeleteRecordsState.Idle)
+            val remaining = mutation.availableKeys?.let { state.selectedKeys.intersect(it) } ?: state.selectedKeys
+            state.copy(selectedKeys = remaining, deleteState = DeleteRecordsState.Idle)
         }
     }
 }

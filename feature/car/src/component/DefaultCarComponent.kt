@@ -19,20 +19,23 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import ru.haykor.carmanager.core.domain.CarId
+import ru.haykor.carmanager.core.domain.ServiceBundleId
 import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.model.ReminderLevel
+import ru.haykor.carmanager.core.domain.model.ServiceTimelineItem
 import ru.haykor.carmanager.core.domain.repository.CarReminderSnoozer
 import ru.haykor.carmanager.core.domain.repository.CarRepository
 import ru.haykor.carmanager.core.domain.repository.ReminderRepository
 import ru.haykor.carmanager.core.domain.repository.ReminderScheduler
-import ru.haykor.carmanager.core.domain.repository.ServiceRecordRepository
 import ru.haykor.carmanager.core.domain.usecase.DeleteCarUseCase
 import ru.haykor.carmanager.core.domain.usecase.ObserveCarRemindersUseCase
+import ru.haykor.carmanager.core.domain.usecase.ObserveCarTimelineUseCase
 import ru.haykor.carmanager.core.domain.usecase.UpdateCarMileageUseCase
 import ru.haykor.carmanager.core.presentation.component.createComponentScope
 import ru.haykor.carmanager.core.result.DataResult
 import ru.haykor.carmanager.feature.car.component.selection.RecordSelectionComponent
 import ru.haykor.carmanager.feature.car.component.selection.RecordSelectionIntent
+import ru.haykor.carmanager.feature.car.component.selection.TimelineSelectionKey
 import kotlin.time.Clock
 
 private const val MAX_MILEAGE = 9_999_999L
@@ -41,7 +44,7 @@ class DefaultCarComponent(
     componentContext: ComponentContext,
     override val id: CarId,
     private val carRepository: CarRepository,
-    private val recordRepository: ServiceRecordRepository,
+    private val observeCarTimeline: ObserveCarTimelineUseCase,
     private val deleteCar: DeleteCarUseCase,
     private val observeCarReminders: ObserveCarRemindersUseCase,
     private val updateMileage: UpdateCarMileageUseCase,
@@ -53,19 +56,22 @@ class DefaultCarComponent(
     private val onBack: () -> Unit,
     private val onOpenEdit: () -> Unit,
     onOpenRecord: (ServiceRecordId) -> Unit,
+    onOpenBundle: (ServiceBundleId) -> Unit,
     private val onOpenCreateRecord: () -> Unit,
+    private val onOpenCreateBundle: () -> Unit,
     private val onOpenReminderRules: () -> Unit
 ) : CarComponent,
     ComponentContext by componentContext {
 
     private val scope = createComponentScope()
 
-    private val availableRecordIds = MutableStateFlow<Set<ServiceRecordId>?>(null)
+    private val availableSelectionKeys = MutableStateFlow<Set<TimelineSelectionKey>?>(null)
 
     override val recordSelection: RecordSelectionComponent = recordSelectionFactory.create(
         ctx = childContext(key = "recordSelection"),
-        availableRecordIds = availableRecordIds.filterNotNull(),
-        onOpenRecord = onOpenRecord
+        availableKeys = availableSelectionKeys.filterNotNull(),
+        onOpenRecord = onOpenRecord,
+        onOpenBundle = onOpenBundle
     )
 
     override val state: Value<CarState>
@@ -79,42 +85,18 @@ class DefaultCarComponent(
 
         when (intent) {
             CarIntent.BackClicked -> onBack()
-
             CarIntent.EditCarClicked -> onOpenEdit()
-
             CarIntent.CreateRecordClicked -> onOpenCreateRecord()
-
+            CarIntent.CreateBundleClicked -> onOpenCreateBundle()
             CarIntent.ReminderRulesClicked -> onOpenReminderRules()
-
             CarIntent.SnoozeClicked -> snooze()
-
-            CarIntent.UpdateMileageClicked -> {
-                reduce(CarMutation.ShowMileageDialog)
-            }
-
-            is CarIntent.MileageChanged -> {
-                reduce(CarMutation.MileageChanged(intent.value))
-            }
-
-            CarIntent.MileageSaveClicked -> {
-                saveMileage()
-            }
-
-            CarIntent.MileageDialogDismissed -> {
-                reduce(CarMutation.HideMileageDialog)
-            }
-
-            CarIntent.DeleteClicked -> {
-                reduce(CarMutation.SetShowDialog(true))
-            }
-
-            CarIntent.DeleteDismissed -> {
-                reduce(CarMutation.SetShowDialog(false))
-            }
-
-            CarIntent.DeleteConfirmed -> {
-                delete()
-            }
+            CarIntent.UpdateMileageClicked -> reduce(CarMutation.ShowMileageDialog)
+            is CarIntent.MileageChanged -> reduce(CarMutation.MileageChanged(intent.value))
+            CarIntent.MileageSaveClicked -> saveMileage()
+            CarIntent.MileageDialogDismissed -> reduce(CarMutation.HideMileageDialog)
+            CarIntent.DeleteClicked -> reduce(CarMutation.SetShowDialog(true))
+            CarIntent.DeleteDismissed -> reduce(CarMutation.SetShowDialog(false))
+            CarIntent.DeleteConfirmed -> delete()
         }
     }
 
@@ -135,17 +117,27 @@ class DefaultCarComponent(
                 carRepository.observeCar(id).map { car ->
                     if (car == null) CarMutation.CarNotFound else CarMutation.CarLoaded(car)
                 },
-                recordRepository.observeByCar(id).map(CarMutation::RecordsLoaded),
+                observeCarTimeline(id).map(CarMutation::RecordsLoaded),
                 observeCarReminders(id).map(CarMutation::RemindersLoaded)
             ).collect { mutation ->
                 reduce(mutation)
                 when (mutation) {
                     is CarMutation.RecordsLoaded -> {
-                        availableRecordIds.value = mutation.records.mapTo(hashSetOf()) { it.record.id }
+                        availableSelectionKeys.value = mutation.items.mapTo(hashSetOf()) { item ->
+                            when (item) {
+                                is ServiceTimelineItem.SingleRecord -> TimelineSelectionKey.Record(
+                                    item.details.record.id
+                                )
+
+                                is ServiceTimelineItem.Bundle -> TimelineSelectionKey.Bundle(
+                                    item.details.bundle.id
+                                )
+                            }
+                        }
                     }
 
                     CarMutation.CarNotFound -> {
-                        availableRecordIds.value = emptySet()
+                        availableSelectionKeys.value = emptySet()
                     }
 
                     else -> Unit
@@ -193,7 +185,6 @@ class DefaultCarComponent(
         scope.launch {
             when (val result = reminderSnoozer.snooze(id)) {
                 is DataResult.Success -> {
-                    // Requery after commit so a late pre-write emission cannot undo the success.
                     snoozeObservation?.cancel()
                     updateSnoozedUntil(result.data, saveCompleted = true)
                     observeSnooze()
@@ -262,7 +253,7 @@ class DefaultCarComponent(
 @Inject
 class DefaultCarComponentFactory(
     private val carRepository: CarRepository,
-    private val recordRepository: ServiceRecordRepository,
+    private val observeCarTimeline: ObserveCarTimelineUseCase,
     private val deleteCar: DeleteCarUseCase,
     private val observeCarReminders: ObserveCarRemindersUseCase,
     private val updateMileage: UpdateCarMileageUseCase,
@@ -279,25 +270,29 @@ class DefaultCarComponentFactory(
         onBack: () -> Unit,
         onOpenEdit: () -> Unit,
         onOpenRecord: (ServiceRecordId) -> Unit,
+        onOpenBundle: (ServiceBundleId) -> Unit,
         onOpenCreateRecord: () -> Unit,
+        onOpenCreateBundle: () -> Unit,
         onOpenReminderRules: () -> Unit
     ): CarComponent = DefaultCarComponent(
-        ctx,
-        carId,
-        carRepository,
-        recordRepository,
-        deleteCar,
-        observeCarReminders,
-        updateMileage,
-        scheduler,
-        reminderRepository,
-        reminderSnoozer,
-        clock,
-        recordSelectionFactory,
-        onBack,
-        onOpenEdit,
-        onOpenRecord,
-        onOpenCreateRecord,
-        onOpenReminderRules
+        componentContext = ctx,
+        id = carId,
+        carRepository = carRepository,
+        observeCarTimeline = observeCarTimeline,
+        deleteCar = deleteCar,
+        observeCarReminders = observeCarReminders,
+        updateMileage = updateMileage,
+        scheduler = scheduler,
+        reminderRepository = reminderRepository,
+        reminderSnoozer = reminderSnoozer,
+        clock = clock,
+        recordSelectionFactory = recordSelectionFactory,
+        onBack = onBack,
+        onOpenEdit = onOpenEdit,
+        onOpenRecord = onOpenRecord,
+        onOpenBundle = onOpenBundle,
+        onOpenCreateRecord = onOpenCreateRecord,
+        onOpenCreateBundle = onOpenCreateBundle,
+        onOpenReminderRules = onOpenReminderRules
     )
 }

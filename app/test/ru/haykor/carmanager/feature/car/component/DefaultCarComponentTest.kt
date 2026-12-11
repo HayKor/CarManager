@@ -24,13 +24,15 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import ru.haykor.carmanager.core.domain.CarId
+import ru.haykor.carmanager.core.domain.ServiceBundleId
 import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.error.DataError
+import ru.haykor.carmanager.core.domain.fixtures.FakeAttachmentRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeCarRepository
-import ru.haykor.carmanager.core.domain.fixtures.FakePhotoRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeReminderRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeReminderRuleRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeReminderScheduler
+import ru.haykor.carmanager.core.domain.fixtures.FakeServiceBundleRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeServiceCategoryRepository
 import ru.haykor.carmanager.core.domain.fixtures.FakeServiceRecordRepository
 import ru.haykor.carmanager.core.domain.fixtures.aCar
@@ -43,12 +45,14 @@ import ru.haykor.carmanager.core.domain.model.ReminderRule
 import ru.haykor.carmanager.core.domain.repository.CarReminderSnoozer
 import ru.haykor.carmanager.core.domain.repository.ReminderRepository
 import ru.haykor.carmanager.core.domain.usecase.DeleteCarUseCase
-import ru.haykor.carmanager.core.domain.usecase.DeleteServiceRecordsUseCase
+import ru.haykor.carmanager.core.domain.usecase.DeleteTimelineItemsUseCase
 import ru.haykor.carmanager.core.domain.usecase.ObserveCarRemindersUseCase
+import ru.haykor.carmanager.core.domain.usecase.ObserveCarTimelineUseCase
 import ru.haykor.carmanager.core.domain.usecase.UpdateCarMileageUseCase
 import ru.haykor.carmanager.core.result.DataResult
 import ru.haykor.carmanager.feature.car.component.selection.DefaultRecordSelectionComponentFactory
 import ru.haykor.carmanager.feature.car.component.selection.RecordSelectionIntent
+import ru.haykor.carmanager.feature.car.component.selection.TimelineSelectionKey
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -64,8 +68,10 @@ class DefaultCarComponentTest {
     private val lifecycle = LifecycleRegistry().apply { resume() }
     private val carRepository = FakeCarRepository(listOf(defaultCar))
     private val recordRepository = FakeServiceRecordRepository(listOf(defaultRecord), defaultCategory)
-    private val deleteCar = DeleteCarUseCase(carRepository)
+    private val bundleRepository = FakeServiceBundleRepository(recordRepository = recordRepository)
+    private val attachmentRepository = FakeAttachmentRepository()
     private val scheduler = FakeReminderScheduler()
+    private val deleteCar = DeleteCarUseCase(carRepository, attachmentRepository, scheduler)
     private val reminderRepository = FakeReminderRepository()
     private var clockOffsetMillis = 0L
     private val componentClock = object : Clock {
@@ -422,7 +428,9 @@ class DefaultCarComponentTest {
         val opened = mutableListOf<ServiceRecordId>()
         val component = createComponent(onOpenRecord = { opened += it })
 
-        component.recordSelection.accept(RecordSelectionIntent.RecordClicked(defaultRecord.id))
+        component.recordSelection.accept(
+            RecordSelectionIntent.ItemClicked(TimelineSelectionKey.Record(defaultRecord.id))
+        )
 
         assertEquals(listOf(defaultRecord.id), opened)
     }
@@ -431,19 +439,23 @@ class DefaultCarComponentTest {
     fun `deleting selected record updates recordsSection and exits selection mode`() = runTest(dispatcher) {
         val component = createComponent()
 
-        component.recordSelection.accept(RecordSelectionIntent.RecordLongClicked(defaultRecord.id))
+        component.recordSelection.accept(
+            RecordSelectionIntent.ItemLongClicked(TimelineSelectionKey.Record(defaultRecord.id))
+        )
         component.recordSelection.accept(RecordSelectionIntent.DeleteClicked)
         component.recordSelection.accept(RecordSelectionIntent.DeleteConfirmed)
 
         val recordsSection = assertIs<RecordsSection.Loaded>(component.state.value.recordsSection)
-        assertTrue(recordsSection.records.isEmpty())
+        assertTrue(recordsSection.items.isEmpty())
         assertFalse(component.recordSelection.state.value.isSelectionMode)
     }
 
     @Test
     fun `car becoming NotFound clears active record selection`() = runTest(dispatcher) {
         val component = createComponent()
-        component.recordSelection.accept(RecordSelectionIntent.RecordLongClicked(defaultRecord.id))
+        component.recordSelection.accept(
+            RecordSelectionIntent.ItemLongClicked(TimelineSelectionKey.Record(defaultRecord.id))
+        )
         assertTrue(component.recordSelection.state.value.isSelectionMode)
 
         carRepository.delete(defaultCar.id)
@@ -456,10 +468,12 @@ class DefaultCarComponentTest {
     fun `car intents work in selection mode but are ignored while deleting records`() = runTest(dispatcher) {
         var reminderRulesCalls = 0
         val gate = CompletableDeferred<Unit>()
-        recordRepository.deleteGate = gate
+        bundleRepository.deleteGate = gate
         val component = createComponent(onOpenReminderRules = { reminderRulesCalls++ })
 
-        component.recordSelection.accept(RecordSelectionIntent.RecordLongClicked(defaultRecord.id))
+        component.recordSelection.accept(
+            RecordSelectionIntent.ItemLongClicked(TimelineSelectionKey.Record(defaultRecord.id))
+        )
         assertTrue(component.recordSelection.state.value.isSelectionMode)
 
         component.accept(CarIntent.ReminderRulesClicked)
@@ -490,11 +504,12 @@ class DefaultCarComponentTest {
     private fun createComponent(
         repository: ReminderRepository = reminderRepository,
         onOpenRecord: (ServiceRecordId) -> Unit = {},
+        onOpenBundle: (ServiceBundleId) -> Unit = {},
         onOpenReminderRules: () -> Unit = {}
     ) = DefaultCarComponent(
         componentContext = DefaultComponentContext(lifecycle),
         carRepository = carRepository,
-        recordRepository = recordRepository,
+        observeCarTimeline = ObserveCarTimelineUseCase(recordRepository, bundleRepository),
         deleteCar = deleteCar,
         observeCarReminders = ObserveCarRemindersUseCase(
             cars = carRepository,
@@ -509,13 +524,15 @@ class DefaultCarComponentTest {
         reminderSnoozer = snoozer,
         clock = componentClock,
         recordSelectionFactory = DefaultRecordSelectionComponentFactory(
-            DeleteServiceRecordsUseCase(recordRepository, FakePhotoRepository(), scheduler)
+            DeleteTimelineItemsUseCase(bundleRepository, attachmentRepository, scheduler)
         ),
         id = defaultCar.id,
         onBack = { closeCount++ },
         onOpenEdit = {},
         onOpenRecord = onOpenRecord,
+        onOpenBundle = onOpenBundle,
         onOpenCreateRecord = {},
+        onOpenCreateBundle = {},
         onOpenReminderRules = onOpenReminderRules
     )
 
