@@ -11,6 +11,7 @@ Android/Kotlin app for car and service-record tracking. Local-first, offline, Ro
 - `core/domain` is pure Kotlin: no Android, Room, Compose, or Decompose imports.
 - User-visible strings live in `core/resources/composeResources/values/strings.xml`; no hardcoded text.
 - Run `./kotlin check` before calling work done.
+- Commit each completed logical change right away as its own atomic commit; do not accumulate uncommitted work or combine multiple changes into a single commit.
 
 ## Build & run
 
@@ -357,3 +358,4 @@ internal fun FooContent(state: FooState, onIntent: (FooIntent) -> Unit, modifier
 - Do not hardcode user-visible strings, dates, or numbers.
 - Do not edit `build/`, `.kotlin/`, generated `Res`, or `core/data/schemas` by hand.
 - Do not add a module without updating `project.yaml`.
+- Do not accumulate uncommitted changes or combine separate logical changes into a single commit.
