@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import ru.haykor.carmanager.core.domain.model.Attachment
 import ru.haykor.carmanager.core.domain.model.AttachmentKind
 import ru.haykor.carmanager.core.domain.model.BundleEditorMode
+import ru.haykor.carmanager.core.domain.model.MileageConflict
 import ru.haykor.carmanager.core.domain.policy.AttachmentPolicy
 import ru.haykor.carmanager.core.domain.repository.AttachmentRepository
 import ru.haykor.carmanager.core.domain.repository.ServiceBundleRepository
@@ -248,7 +249,7 @@ class DefaultBundleEditorComponent(
                         is SaveBundleError.MileageMismatch -> {
                             reduce(
                                 MileageConflictDetected(
-                                    BundleMileageConflict(error.carMileage, error.recordMileage)
+                                    MileageConflict(error.carMileage, error.recordMileage)
                                 )
                             )
                         }

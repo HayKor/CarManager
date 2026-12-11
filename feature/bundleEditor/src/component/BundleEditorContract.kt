@@ -1,19 +1,11 @@
 package ru.haykor.carmanager.feature.bundleEditor.component
 
-import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.plus
-import kotlinx.datetime.toLocalDateTime
 import ru.haykor.carmanager.core.domain.AttachmentId
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.error.DataError
 import ru.haykor.carmanager.core.domain.model.*
 import ru.haykor.carmanager.core.domain.reminder.ReminderCalculator
 import ru.haykor.carmanager.feature.bundleEditor.component.BundleEditorState.Form
-import kotlin.time.Instant
-
-data class BundleMileageConflict(val carMileage: Long, val recordMileage: Long)
 
 data class BundleItemNextDueState(
     val rule: ReminderRule?,
@@ -40,7 +32,7 @@ sealed interface BundleEditorState {
         val isSaving: Boolean = false,
         val isDeleting: Boolean = false,
         val isImporting: Boolean = false,
-        val mileageConflict: BundleMileageConflict? = null,
+        val mileageConflict: MileageConflict? = null,
         val isExitDialogVisible: Boolean = false,
         val rules: List<ReminderRule> = emptyList(),
         val itemNextDue: Map<String, BundleItemNextDueState> = emptyMap(),
@@ -140,7 +132,7 @@ sealed interface BundleEditorMutation {
     data class SetIsImporting(val value: Boolean) : BundleEditorMutation
     data object SetNotFound : BundleEditorMutation
 
-    data class MileageConflictDetected(val conflict: BundleMileageConflict) : BundleEditorMutation
+    data class MileageConflictDetected(val conflict: MileageConflict) : BundleEditorMutation
     data object MileageConflictResolved : BundleEditorMutation
     data class SetExitDialogVisible(val value: Boolean) : BundleEditorMutation
 }
@@ -424,40 +416,26 @@ private fun ServiceBundleItemFormInput.resolveNextDue(
     date: Long,
     rules: List<ReminderRule>
 ): BundleItemNextDueState = BundleItemNextDueState(
-    rule = ReminderCalculator.resolveRule(categoryId, carId, rules)?.takeIf { it.isActive }
+    rule = ReminderCalculator.resolveActiveRule(categoryId, carId, rules)
 ).withDisplayOf(this, atMileage, date)
-
-private val ReminderRule.isActive: Boolean
-    get() = enabled && (intervalKm != null || intervalMonths != null)
 
 private fun BundleItemNextDueState.withDisplayOf(
     item: ServiceBundleItemFormInput,
     atMileage: String,
     bundleDate: Long
 ): BundleItemNextDueState {
-    val prefillKm = rule?.intervalKm?.let { interval ->
-        atMileage.toLongOrNull()?.let { (it + interval).toString() }
-    }
-    val prefillDate = rule?.intervalMonths?.let { bundleDate.plusMonthsAtStartOfDay(it) }
+    val prefill = ReminderCalculator.prefillNextDue(rule, atMileage, bundleDate)
 
     return copy(
         kmText = when {
             kmTouched -> item.nextDueKm
             item.nextDueKm.isNotBlank() -> item.nextDueKm
-            else -> prefillKm.orEmpty()
+            else -> prefill.kmText
         },
         date = when {
             dateTouched -> item.nextDueDate
             item.nextDueDate != null -> item.nextDueDate
-            else -> prefillDate
+            else -> prefill.date
         }
     )
-}
-
-private fun Long.plusMonthsAtStartOfDay(months: Int): Long {
-    val zone = TimeZone.currentSystemDefault()
-    return Instant.fromEpochMilliseconds(this).toLocalDateTime(zone).date
-        .plus(months, DateTimeUnit.MONTH)
-        .atStartOfDayIn(zone)
-        .toEpochMilliseconds()
 }

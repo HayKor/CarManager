@@ -747,7 +747,7 @@ private fun DatePickerField(date: Long, enabled: Boolean, label: String, onDateP
 
 @Composable
 private fun ConfirmationDialog(
-    conflict: BundleMileageConflict?,
+    conflict: MileageConflict?,
     onConfirmUpdate: () -> Unit,
     onConfirmKeep: () -> Unit,
     onDismiss: () -> Unit

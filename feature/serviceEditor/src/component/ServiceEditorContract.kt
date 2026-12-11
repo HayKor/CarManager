@@ -1,19 +1,11 @@
 package ru.haykor.carmanager.feature.serviceEditor.component
 
-import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.plus
-import kotlinx.datetime.toLocalDateTime
 import ru.haykor.carmanager.core.domain.AttachmentId
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.error.DataError
 import ru.haykor.carmanager.core.domain.model.*
 import ru.haykor.carmanager.core.domain.reminder.ReminderCalculator
 import ru.haykor.carmanager.feature.serviceEditor.component.ServiceEditorState.Form
-import kotlin.time.Instant
-
-data class MileageConflict(val carMileage: Long, val recordMileage: Long)
 
 /**
  * [kmText] and [date] are display values: the saved override if the user edited it, the computed
@@ -267,41 +259,26 @@ private fun ServiceRecordFormInput.change(field: RecordField, value: String) = w
 }
 
 private fun ServiceRecordFormInput.resolveNextDue(rules: List<ReminderRule>): NextDueState =
-    NextDueState(rule = ReminderCalculator.resolveRule(categoryId, carId, rules)?.takeIf { it.isActive })
+    NextDueState(rule = ReminderCalculator.resolveActiveRule(categoryId, carId, rules))
         .withDisplayOf(this)
-
-/** resolveRule returns disabled rules too; only an enabled rule with an interval is usable. */
-private val ReminderRule.isActive: Boolean
-    get() = enabled && (intervalKm != null || intervalMonths != null)
 
 /**
  * Recomputes the display values for untouched dimensions from the active rule. A dimension the
  * user has touched, or a saved override already in the input, is shown as-is.
  */
 private fun NextDueState.withDisplayOf(input: ServiceRecordFormInput): NextDueState {
-    val prefillKm = rule?.intervalKm?.let { interval ->
-        input.atMileage.toLongOrNull()?.let { (it + interval).toString() }
-    }
-    val prefillDate = rule?.intervalMonths?.let { input.date.plusMonthsAtStartOfDay(it) }
+    val prefill = ReminderCalculator.prefillNextDue(rule, input.atMileage, input.date)
 
     return copy(
         kmText = when {
             kmTouched -> input.nextDueKm
             input.nextDueKm.isNotBlank() -> input.nextDueKm
-            else -> prefillKm.orEmpty()
+            else -> prefill.kmText
         },
         date = when {
             dateTouched -> input.nextDueDate
             input.nextDueDate != null -> input.nextDueDate
-            else -> prefillDate
+            else -> prefill.date
         }
     )
-}
-
-private fun Long.plusMonthsAtStartOfDay(months: Int): Long {
-    val zone = TimeZone.currentSystemDefault()
-    return Instant.fromEpochMilliseconds(this).toLocalDateTime(zone).date
-        .plus(months, DateTimeUnit.MONTH)
-        .atStartOfDayIn(zone)
-        .toEpochMilliseconds()
 }

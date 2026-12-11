@@ -20,11 +20,37 @@ import ru.haykor.carmanager.core.domain.model.ServiceRecord
 import kotlin.math.roundToLong
 import kotlin.time.Instant
 
+data class NextDuePrefill(val kmText: String, val date: Long?)
+
+val ReminderRule.isActive: Boolean
+    get() = enabled && (intervalKm != null || intervalMonths != null)
+
 object ReminderCalculator {
 
     fun resolveRule(categoryId: ServiceCategoryId, carId: CarId, rules: List<ReminderRule>): ReminderRule? =
         rules.firstOrNull { it.categoryId == categoryId && it.carId == carId }
             ?: rules.firstOrNull { it.categoryId == categoryId && it.carId == null }
+
+    fun resolveActiveRule(categoryId: ServiceCategoryId, carId: CarId, rules: List<ReminderRule>): ReminderRule? =
+        resolveRule(categoryId, carId, rules)?.takeIf { it.isActive }
+
+    fun prefillNextDue(
+        rule: ReminderRule?,
+        atMileage: String,
+        recordDateMillis: Long,
+        zone: TimeZone = TimeZone.currentSystemDefault()
+    ): NextDuePrefill {
+        val prefillKm = rule?.intervalKm?.let { interval ->
+            atMileage.toLongOrNull()?.let { (it + interval).toString() }
+        }.orEmpty()
+        val prefillDate = rule?.intervalMonths?.let { months ->
+            recordDateMillis.toLocalDate(zone)
+                .plus(months, DateTimeUnit.MONTH)
+                .atStartOfDayIn(zone)
+                .toEpochMilliseconds()
+        }
+        return NextDuePrefill(kmText = prefillKm, date = prefillDate)
+    }
 
     fun estimateRate(points: List<MileagePoint>, today: LocalDate): Double? {
         val windowStart = today.minus(12, DateTimeUnit.MONTH)
@@ -60,8 +86,7 @@ object ReminderCalculator {
         today: LocalDate,
         zone: TimeZone
     ): ReminderStatus? {
-        if (!rule.enabled) return null
-        if (rule.intervalKm == null && rule.intervalMonths == null) return null
+        if (!rule.isActive) return null
 
         val anchorDate = anchor.date.toLocalDate(zone)
         val dueKm = rule.intervalKm?.let { anchor.nextDueKm ?: anchor.atMileage + it }
