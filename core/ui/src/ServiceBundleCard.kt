@@ -1,11 +1,6 @@
 package ru.haykor.carmanager.core.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -14,15 +9,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import ru.haykor.carmanager.*
+import ru.haykor.carmanager.core.designsystem.CmMotion
+import ru.haykor.carmanager.core.designsystem.CmRotatingChevron
 import ru.haykor.carmanager.core.designsystem.LocalSpacing
 import ru.haykor.carmanager.core.designsystem.cmSegmentedShape
 import ru.haykor.carmanager.core.domain.AttachmentId
@@ -83,11 +78,6 @@ private fun ServiceBundleCardImpl(
     modifier: Modifier = Modifier
 ) {
     var expanded by remember(bundle.bundle.id) { mutableStateOf(false) }
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (expanded) 90f else 0f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "BundleChevronRotation"
-    )
     val avatar = remember {
         movableContentOf<Boolean> { isSelected ->
             BundleAvatar(selected = isSelected)
@@ -111,7 +101,6 @@ private fun ServiceBundleCardImpl(
                 selected = selected,
                 isSelectionMode = true,
                 expanded = expanded,
-                chevronRotation = chevronRotation,
                 onToggleExpand = { expanded = !expanded },
                 avatar = avatar
             )
@@ -131,7 +120,6 @@ private fun ServiceBundleCardImpl(
                 selected = false,
                 isSelectionMode = false,
                 expanded = expanded,
-                chevronRotation = chevronRotation,
                 onToggleExpand = { expanded = !expanded },
                 avatar = avatar
             )
@@ -151,7 +139,6 @@ private fun BundleCardBody(
     selected: Boolean,
     isSelectionMode: Boolean,
     expanded: Boolean,
-    chevronRotation: Float,
     onToggleExpand: () -> Unit,
     avatar: @Composable (Boolean) -> Unit
 ) {
@@ -226,11 +213,9 @@ private fun BundleCardBody(
                             .clip(MaterialTheme.shapes.small)
                             .clickable(role = Role.Button, onClick = onToggleExpand)
                     ) {
-                        Icon(
-                            painter = painterResource(Res.drawable.keyboard_arrow_right),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.graphicsLayer { rotationZ = chevronRotation }
+                        CmRotatingChevron(
+                            expanded = expanded,
+                            label = "BundleChevronRotation"
                         )
                     }
                 }
@@ -239,8 +224,8 @@ private fun BundleCardBody(
 
         AnimatedVisibility(
             visible = expanded && !isSelectionMode && bundle.items.isNotEmpty(),
-            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()
+            enter = CmMotion.ExpandVertical,
+            exit = CmMotion.CollapseVertical
         ) {
             Column(
                 modifier = Modifier
@@ -291,44 +276,14 @@ private fun BundleCardBody(
 
 @Composable
 private fun BundleAvatar(selected: Boolean, modifier: Modifier = Modifier) {
-    val rotationState = animateFloatAsState(
-        targetValue = if (selected) 180f else 0f,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-        label = "BundleAvatarFlip"
-    )
-    val showCheckmark by remember { derivedStateOf { rotationState.value > 90f } }
-    val backgroundColor = if (showCheckmark) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.tertiaryContainer
-    }
-
-    Box(
+    CmFlippableAvatar(
+        selected = selected,
+        icon = Res.drawable.layers,
+        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+        iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
+        label = "BundleAvatarFlip",
         modifier = modifier
-            .size(48.dp)
-            .graphicsLayer {
-                rotationY = rotationState.value
-                cameraDistance = 12f * density
-            }
-            .clip(MaterialTheme.shapes.large)
-            .background(backgroundColor),
-        contentAlignment = Alignment.Center
-    ) {
-        if (showCheckmark) {
-            Icon(
-                painter = painterResource(Res.drawable.check),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.graphicsLayer { rotationY = 180f }
-            )
-        } else {
-            Icon(
-                painter = painterResource(Res.drawable.layers),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onTertiaryContainer
-            )
-        }
-    }
+    )
 }
 
 @Preview(showBackground = true)

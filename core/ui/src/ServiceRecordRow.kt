@@ -1,29 +1,19 @@
 package ru.haykor.carmanager.core.ui
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import ru.haykor.carmanager.Res
 import ru.haykor.carmanager.build
-import ru.haykor.carmanager.check
 import ru.haykor.carmanager.core.designsystem.CmNavRow
 import ru.haykor.carmanager.core.domain.model.ServiceRecordDetails
 import ru.haykor.carmanager.selection_select_record
@@ -130,42 +120,12 @@ private fun serviceRecordTrailingContent(record: ServiceRecordDetails): (@Compos
 
 @Composable
 private fun ServiceAvatar(selected: Boolean, modifier: Modifier = Modifier) {
-    val rotationState = animateFloatAsState(
-        targetValue = if (selected) 180f else 0f,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-        label = "ServiceAvatarFlip"
-    )
-    val showCheckmark by remember { derivedStateOf { rotationState.value > 90f } }
-    val backgroundColor = if (showCheckmark) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.secondaryContainer
-    }
-
-    Box(
+    CmFlippableAvatar(
+        selected = selected,
+        icon = Res.drawable.build,
+        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+        label = "ServiceAvatarFlip",
         modifier = modifier
-            .size(48.dp)
-            .graphicsLayer {
-                rotationY = rotationState.value
-                cameraDistance = 12f * density
-            }
-            .clip(MaterialTheme.shapes.large)
-            .background(backgroundColor),
-        contentAlignment = Alignment.Center
-    ) {
-        if (showCheckmark) {
-            Icon(
-                painter = painterResource(Res.drawable.check),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.graphicsLayer { rotationY = 180f }
-            )
-        } else {
-            Icon(
-                painter = painterResource(Res.drawable.build),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-        }
-    }
+    )
 }

@@ -27,8 +27,8 @@ import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import ru.haykor.carmanager.*
+import ru.haykor.carmanager.core.designsystem.CmActionSheet
 import ru.haykor.carmanager.core.designsystem.CmNavRow
-import ru.haykor.carmanager.core.designsystem.CmSegmentedColumn
 import ru.haykor.carmanager.core.designsystem.LocalSpacing
 import ru.haykor.carmanager.core.domain.AttachmentId
 import ru.haykor.carmanager.core.domain.model.Attachment
@@ -108,62 +108,51 @@ fun AttachmentStrip(
     }
 
     if (showPickerSheet) {
-        ModalBottomSheet(onDismissRequest = { showPickerSheet = false }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = spacing.md)
-                    .padding(bottom = spacing.xl),
-                verticalArrangement = Arrangement.spacedBy(spacing.sm)
-            ) {
-                Text(
-                    text = stringResource(Res.string.attachments_add),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = spacing.xs)
-                )
-                val rows = buildList<@Composable (androidx.compose.material3.ListItemShapes) -> Unit> {
-                    if (AttachmentKind.IMAGE in allowedKinds) {
-                        add { shapes ->
-                            CmNavRow(
-                                onClick = {
-                                    showPickerSheet = false
-                                    onAddImageClick()
-                                },
-                                shapes = shapes,
-                                leadingContent = {
-                                    Icon(
-                                        painter = painterResource(Res.drawable.image),
-                                        contentDescription = null
-                                    )
-                                }
-                            ) {
-                                Text(stringResource(Res.string.attachments_add_photo))
-                            }
+        val rows = buildList<@Composable (ListItemShapes) -> Unit> {
+            if (AttachmentKind.IMAGE in allowedKinds) {
+                add { shapes ->
+                    CmNavRow(
+                        onClick = {
+                            showPickerSheet = false
+                            onAddImageClick()
+                        },
+                        shapes = shapes,
+                        leadingContent = {
+                            Icon(
+                                painter = painterResource(Res.drawable.image),
+                                contentDescription = null
+                            )
                         }
-                    }
-                    if (AttachmentKind.PDF in allowedKinds) {
-                        add { shapes ->
-                            CmNavRow(
-                                onClick = {
-                                    showPickerSheet = false
-                                    onAddPdfClick()
-                                },
-                                shapes = shapes,
-                                leadingContent = {
-                                    Icon(
-                                        painter = painterResource(Res.drawable.description),
-                                        contentDescription = null
-                                    )
-                                }
-                            ) {
-                                Text(stringResource(Res.string.attachments_add_pdf))
-                            }
-                        }
+                    ) {
+                        Text(stringResource(Res.string.attachments_add_photo))
                     }
                 }
-                CmSegmentedColumn(items = rows) { render, shapes -> render(shapes) }
+            }
+            if (AttachmentKind.PDF in allowedKinds) {
+                add { shapes ->
+                    CmNavRow(
+                        onClick = {
+                            showPickerSheet = false
+                            onAddPdfClick()
+                        },
+                        shapes = shapes,
+                        leadingContent = {
+                            Icon(
+                                painter = painterResource(Res.drawable.description),
+                                contentDescription = null
+                            )
+                        }
+                    ) {
+                        Text(stringResource(Res.string.attachments_add_pdf))
+                    }
+                }
             }
         }
+        CmActionSheet(
+            title = stringResource(Res.string.attachments_add),
+            items = rows,
+            onDismiss = { showPickerSheet = false }
+        )
     }
 }
 
