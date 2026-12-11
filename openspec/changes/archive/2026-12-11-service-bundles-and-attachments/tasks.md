@@ -34,7 +34,7 @@
 ## 7. App Navigation, Multi-Image Viewer, and PDF `FileProvider` (`app`)
 
 - [x] 7.1 Update `RootComponent` / `DefaultRootComponent` / `RootContent` with `Config.BundleEditor(mode: BundleEditorMode)` and multi-image `Config.PhotoViewer(paths: List<String>, initialIndex: Int)`, and upgrade `PhotoViewerScreen` to swipe across images with `HorizontalPager` and save individual images to gallery. Verify `./kotlin build -m app-debug` compiles.
-- [ ] 7.2 Configure `androidx.core.content.FileProvider` (`file_paths.xml` exposing `filesDir/photo` and `filesDir/attachments`) and implement external PDF opening with `ActivityNotFoundException` handling and user-facing toast event. Verify manual launch on an emulator or device opens both an image in `PhotoViewer` and a PDF via `FileProvider`.
+- [x] 7.2 Configure `androidx.core.content.FileProvider` (`file_paths.xml` exposing `filesDir/photo` and `filesDir/attachments`) and implement external PDF opening with `ActivityNotFoundException` handling and user-facing toast event. Verify manual launch on an emulator or device opens both an image in `PhotoViewer` and a PDF via `FileProvider`.
 
 ## 8. Final Integration Verification
 
