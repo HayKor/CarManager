@@ -10,6 +10,7 @@ modules:
   - core/resources
   - core/result
   - core/ui
+  - feature/bundleEditor
   - feature/car
   - feature/carEditor
   - feature/categories
