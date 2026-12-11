@@ -11,8 +11,8 @@ import org.jetbrains.compose.resources.stringResource
 import ru.haykor.carmanager.Res
 import ru.haykor.carmanager.cancel
 import ru.haykor.carmanager.delete
-import ru.haykor.carmanager.delete_records_text
-import ru.haykor.carmanager.delete_records_title
+import ru.haykor.carmanager.delete_timeline_items_text
+import ru.haykor.carmanager.delete_timeline_items_title
 
 @Composable
 fun DeleteRecordsDialog(
@@ -21,8 +21,8 @@ fun DeleteRecordsDialog(
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val title = pluralStringResource(Res.plurals.delete_records_title, selectedCount, selectedCount)
-    val text = pluralStringResource(Res.plurals.delete_records_text, selectedCount, selectedCount)
+    val title = pluralStringResource(Res.plurals.delete_timeline_items_title, selectedCount, selectedCount)
+    val text = pluralStringResource(Res.plurals.delete_timeline_items_text, selectedCount, selectedCount)
 
     AlertDialog(
         onDismissRequest = onDismiss,

@@ -13,6 +13,7 @@ dependencies:
   - //core/resources
   - $compose.preview
   - $compose.uiBackHandler
+  - $libs.coil.compose
 
 dependencies@android:
   - $compose.uiTooling

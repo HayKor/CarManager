@@ -11,10 +11,17 @@ val LocalAnimatedVisibilityScope = compositionLocalOf<AnimatedVisibilityScope?> 
 @Composable
 fun Modifier.sharedElement(key: Any): Modifier {
     val sts = LocalSharedTransitionScope.current ?: return this
+    val state = with(sts) { rememberSharedContentState(key) }
+    return sharedElement(state)
+}
+
+@Composable
+fun Modifier.sharedElement(sharedContentState: SharedTransitionScope.SharedContentState): Modifier {
+    val sts = LocalSharedTransitionScope.current ?: return this
     val avs = LocalAnimatedVisibilityScope.current ?: return this
     return with(sts) {
         this@sharedElement.sharedElement(
-            sharedContentState = rememberSharedContentState(key),
+            sharedContentState = sharedContentState,
             animatedVisibilityScope = avs
         )
     }
@@ -34,10 +41,16 @@ fun Modifier.sharedBounds(key: Any): Modifier {
 }
 
 @Composable
-fun Modifier.aboveSharedElements(zIndex: Float = CmZIndex.SHARED): Modifier {
+fun Modifier.aboveSharedElements(
+    zIndex: Float = CmZIndex.SHARED,
+    renderInOverlay: (SharedTransitionScope.() -> Boolean)? = null
+): Modifier {
     val sts = LocalSharedTransitionScope.current ?: return this
     return with(sts) {
-        renderInSharedTransitionScopeOverlay(zIndexInOverlay = zIndex)
+        renderInSharedTransitionScopeOverlay(
+            zIndexInOverlay = zIndex,
+            renderInOverlay = { renderInOverlay?.invoke(this) ?: isTransitionActive }
+        )
     }
 }
 
