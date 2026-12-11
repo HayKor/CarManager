@@ -17,8 +17,6 @@ dependencies:
   # libs
   - $libs.decompose.extensions.compose
   - $compose.preview
-  - $libs.filekit.dialogs.compose
-  - $libs.coil.compose
 
 dependencies@android:
   - $compose.uiTooling

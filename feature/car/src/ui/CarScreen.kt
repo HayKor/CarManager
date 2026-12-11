@@ -31,6 +31,8 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import ru.haykor.carmanager.*
+import ru.haykor.carmanager.core.designsystem.CmActionSheet
+import ru.haykor.carmanager.core.designsystem.CmEmptyState
 import ru.haykor.carmanager.core.designsystem.CmNavRow
 import ru.haykor.carmanager.core.designsystem.CmSectionHeader
 import ru.haykor.carmanager.core.designsystem.CmSegmentedColumn
@@ -178,57 +180,42 @@ internal fun CarContent(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddServiceModalSheet(onDismiss: () -> Unit, onAddRecord: () -> Unit, onAddBundle: () -> Unit) {
-    val spacing = LocalSpacing.current
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = spacing.md)
-                .padding(bottom = spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(spacing.sm)
-        ) {
-            Text(
-                text = stringResource(Res.string.car_add_sheet_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(horizontal = spacing.xs)
-            )
-            CmSegmentedColumn(
-                items = listOf<@Composable (ListItemShapes) -> Unit>(
-                    { shapes ->
-                        CmNavRow(
-                            onClick = onAddRecord,
-                            shapes = shapes,
-                            leadingContent = {
-                                Icon(painterResource(Res.drawable.build), contentDescription = null)
-                            },
-                            supportingContent = {
-                                Text(stringResource(Res.string.car_add_record_description))
-                            }
-                        ) {
-                            Text(stringResource(Res.string.car_add_record_title))
-                        }
+    CmActionSheet(
+        title = stringResource(Res.string.car_add_sheet_title),
+        items = listOf(
+            { shapes ->
+                CmNavRow(
+                    onClick = onAddRecord,
+                    shapes = shapes,
+                    leadingContent = {
+                        Icon(painterResource(Res.drawable.build), contentDescription = null)
                     },
-                    { shapes ->
-                        CmNavRow(
-                            onClick = onAddBundle,
-                            shapes = shapes,
-                            leadingContent = {
-                                Icon(painterResource(Res.drawable.layers), contentDescription = null)
-                            },
-                            supportingContent = {
-                                Text(stringResource(Res.string.car_add_bundle_description))
-                            }
-                        ) {
-                            Text(stringResource(Res.string.car_add_bundle_title))
-                        }
+                    supportingContent = {
+                        Text(stringResource(Res.string.car_add_record_description))
                     }
-                )
-            ) { render, shapes -> render(shapes) }
-        }
-    }
+                ) {
+                    Text(stringResource(Res.string.car_add_record_title))
+                }
+            },
+            { shapes ->
+                CmNavRow(
+                    onClick = onAddBundle,
+                    shapes = shapes,
+                    leadingContent = {
+                        Icon(painterResource(Res.drawable.layers), contentDescription = null)
+                    },
+                    supportingContent = {
+                        Text(stringResource(Res.string.car_add_bundle_description))
+                    }
+                ) {
+                    Text(stringResource(Res.string.car_add_bundle_title))
+                }
+            }
+        ),
+        onDismiss = onDismiss
+    )
 }
 
 @Composable
@@ -889,31 +876,13 @@ private fun ServiceHistoryEmpty() {
 
 @Composable
 private fun CarNotFound(onBackClick: () -> Unit, modifier: Modifier = Modifier) {
-    val spacing = LocalSpacing.current
-    Column(
+    CmEmptyState(
+        title = stringResource(Res.string.car_not_found),
+        description = stringResource(Res.string.car_not_found_description),
+        actionLabel = stringResource(Res.string.go_back),
+        onAction = onBackClick,
         modifier = modifier
-            .fillMaxSize()
-            .padding(spacing.xxl),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = stringResource(Res.string.car_not_found),
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(spacing.xs))
-        Text(
-            text = stringResource(Res.string.car_not_found_description),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(spacing.xl))
-        OutlinedButton(onClick = onBackClick) {
-            Text(stringResource(Res.string.go_back))
-        }
-    }
+    )
 }
 
 // endregion

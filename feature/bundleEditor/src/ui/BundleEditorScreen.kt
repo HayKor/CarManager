@@ -1,39 +1,22 @@
 package ru.haykor.carmanager.feature.bundleEditor.ui
 
 import android.content.res.Configuration
-import android.util.Log
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
-import io.github.vinceglb.filekit.path
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -48,10 +31,6 @@ import ru.haykor.carmanager.core.ui.*
 import ru.haykor.carmanager.core.ui.theme.AppTheme
 import ru.haykor.carmanager.feature.bundleEditor.component.*
 import ru.haykor.carmanager.feature.bundleEditor.component.BundleEditorState.Form
-import java.text.DateFormat
-import java.text.NumberFormat
-import java.text.SimpleDateFormat
-import java.util.*
 
 @Composable
 fun BundleEditorScreen(component: BundleEditorComponent, modifier: Modifier = Modifier) {
@@ -103,42 +82,26 @@ internal fun BundleEditorContent(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        stringResource(
-                            if (isNew) {
-                                Res.string.create_service_bundle_title
-                            } else {
-                                Res.string.edit_service_bundle_title
-                            }
-                        )
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = { onIntent(BundleEditorIntent.BackClicked) }) {
-                        Icon(
-                            painter = painterResource(Res.drawable.chevron_left),
-                            contentDescription = stringResource(Res.string.go_back)
-                        )
+            CmEditorTopAppBar(
+                title = stringResource(
+                    if (isNew) {
+                        Res.string.create_service_bundle_title
+                    } else {
+                        Res.string.edit_service_bundle_title
                     }
-                },
-                actions = {
-                    if (editorMode is BundleEditorMode.Edit) {
-                        IconButton(onClick = { onIntent(BundleEditorIntent.DeleteClicked) }) {
-                            Icon(
-                                painter = painterResource(Res.drawable.delete),
-                                contentDescription = stringResource(Res.string.delete)
-                            )
-                        }
-                    }
+                ),
+                onBackClick = { onIntent(BundleEditorIntent.BackClicked) },
+                onDeleteClick = if (editorMode is BundleEditorMode.Edit) {
+                    { onIntent(BundleEditorIntent.DeleteClicked) }
+                } else {
+                    null
                 },
                 scrollBehavior = scrollBehavior
             )
         },
         bottomBar = {
             if (state is Form) {
-                SaveBar(
+                CmSaveBar(
                     isDirty = state.isDirty,
                     isBusy = state.isBusy,
                     onClick = { onIntent(BundleEditorIntent.SaveClicked) }
@@ -150,10 +113,14 @@ internal fun BundleEditorContent(
             .nestedScroll(scrollBehavior.nestedScrollConnection)
     ) { padding ->
         when (state) {
-            BundleEditorState.Loading -> LoadingContent(Modifier.padding(padding))
+            BundleEditorState.Loading -> CmCenteredLoading(Modifier.padding(padding))
 
-            BundleEditorState.NotFound -> NotFoundContent(
-                onBackClick = { onIntent(BundleEditorIntent.BackClicked) },
+            BundleEditorState.NotFound -> CmEmptyState(
+                title = stringResource(Res.string.bundle_editor_unavailable),
+                description = stringResource(Res.string.bundle_editor_unavailable_description),
+                actionLabel = stringResource(Res.string.go_back),
+                onAction = { onIntent(BundleEditorIntent.BackClicked) },
+                useTextAction = true,
                 modifier = Modifier.padding(padding)
             )
 
@@ -172,26 +139,19 @@ private fun BundleEditorForm(form: Form, onIntent: (BundleEditorIntent) -> Unit,
     val formatSettings = LocalFormatSettings.current
     val input = form.input
 
-    val imageLauncher = rememberFilePickerLauncher(
-        type = FileKitType.Image,
-        onError = { failure -> Log.d("BundleAttachments", "Image picker failed: ${failure.message}") }
-    ) { image ->
-        onIntent(BundleEditorIntent.AttachmentPicked(image?.path, AttachmentKind.IMAGE))
+    val attachmentPickers = rememberAttachmentPickers { path, kind ->
+        onIntent(BundleEditorIntent.AttachmentPicked(path, kind))
     }
 
-    val pdfLauncher = rememberFilePickerLauncher(
-        type = FileKitType.File(extensions = listOf("pdf")),
-        onError = { failure -> Log.d("BundleAttachments", "PDF picker failed: ${failure.message}") }
-    ) { pdf ->
-        onIntent(BundleEditorIntent.AttachmentPicked(pdf?.path, AttachmentKind.PDF))
+    form.mileageConflict?.let { conflict ->
+        MileageConflictDialog(
+            carMileage = conflict.carMileage,
+            recordMileage = conflict.recordMileage,
+            onConfirmUpdate = { onIntent(BundleEditorIntent.UpdateCarMileageClicked) },
+            onConfirmKeep = { onIntent(BundleEditorIntent.KeepCarMileageClicked) },
+            onDismiss = { onIntent(BundleEditorIntent.DismissSaveClicked) }
+        )
     }
-
-    ConfirmationDialog(
-        conflict = form.mileageConflict,
-        onConfirmUpdate = { onIntent(BundleEditorIntent.UpdateCarMileageClicked) },
-        onConfirmKeep = { onIntent(BundleEditorIntent.KeepCarMileageClicked) },
-        onDismiss = { onIntent(BundleEditorIntent.DismissSaveClicked) }
-    )
 
     if (form.isExitDialogVisible) {
         UnsavedChangesDialog(
@@ -212,18 +172,11 @@ private fun BundleEditorForm(form: Form, onIntent: (BundleEditorIntent) -> Unit,
         modifier = modifier.fillMaxSize()
     ) {
         item(key = "car") {
-            Column(modifier = Modifier.cmAnimateItem()) {
-                CmSectionHeader(stringResource(Res.string.service_editor_section_car))
-                CarCard(
-                    car = form.car,
-                    onClick = {},
-                    shapes = cmSegmentedShape(0, 1)
-                )
-            }
+            CarContextSection(form.car, modifier = Modifier.cmAnimateItem())
         }
 
         item(key = "visit") {
-            FormSection(
+            CmFormSection(
                 title = stringResource(Res.string.bundle_editor_section_visit),
                 modifier = Modifier.cmAnimateItem()
             ) {
@@ -235,11 +188,11 @@ private fun BundleEditorForm(form: Form, onIntent: (BundleEditorIntent) -> Unit,
                     hint = stringResource(Res.string.bundle_editor_title_hint),
                     error = form.errors[BundleField.TITLE]?.message(BundleField.TITLE),
                     enabled = !form.isBusy,
-                    keyboardOptions = TextKeyboard,
+                    keyboardOptions = CmKeyboardOptions.Sentences,
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                DatePickerField(
+                CmDatePickerField(
                     date = input.date,
                     enabled = !form.isBusy,
                     label = stringResource(Res.string.service_editor_date),
@@ -249,14 +202,14 @@ private fun BundleEditorForm(form: Form, onIntent: (BundleEditorIntent) -> Unit,
                 FormTextField(
                     value = input.atMileage,
                     onValueChange = {
-                        onIntent(BundleEditorIntent.FieldChanged(BundleField.AT_MILEAGE, digitsOnly(it)))
+                        onIntent(BundleEditorIntent.FieldChanged(BundleField.AT_MILEAGE, it.digitsOnly()))
                     },
                     onFocusLost = { onIntent(BundleEditorIntent.FieldBlurred(BundleField.AT_MILEAGE)) },
                     label = stringResource(Res.string.field_mileage),
                     error = form.errors[BundleField.AT_MILEAGE]?.message(BundleField.AT_MILEAGE),
                     suffix = stringResource(formatSettings.distanceUnit.unitRes()),
                     enabled = !form.isBusy,
-                    keyboardOptions = NumberKeyboard,
+                    keyboardOptions = CmKeyboardOptions.Number,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -271,7 +224,7 @@ private fun BundleEditorForm(form: Form, onIntent: (BundleEditorIntent) -> Unit,
                     minLines = 1,
                     maxLines = 4,
                     enabled = !form.isBusy,
-                    keyboardOptions = NoteKeyboard,
+                    keyboardOptions = CmKeyboardOptions.Note,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -292,8 +245,8 @@ private fun BundleEditorForm(form: Form, onIntent: (BundleEditorIntent) -> Unit,
                 val itemsError = form.errors[BundleField.ITEMS]
                 AnimatedVisibility(
                     visible = itemsError != null,
-                    enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-                    exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()
+                    enter = CmMotion.ExpandVertical,
+                    exit = CmMotion.CollapseVertical
                 ) {
                     if (itemsError != null) {
                         Text(
@@ -344,8 +297,8 @@ private fun BundleEditorForm(form: Form, onIntent: (BundleEditorIntent) -> Unit,
             AttachmentsSection(
                 form = form,
                 onIntent = onIntent,
-                onAddImageClick = { imageLauncher.launch() },
-                onAddPdfClick = { pdfLauncher.launch() },
+                onAddImageClick = attachmentPickers.launchImage,
+                onAddPdfClick = attachmentPickers.launchPdf,
                 modifier = Modifier.cmAnimateItem()
             )
         }
@@ -357,7 +310,7 @@ private fun PricingSection(form: Form, onIntent: (BundleEditorIntent) -> Unit, m
     val spacing = LocalSpacing.current
     val currency = LocalFormatSettings.current.currency
 
-    FormSection(
+    CmFormSection(
         title = stringResource(Res.string.bundle_editor_section_pricing),
         modifier = modifier
     ) {
@@ -380,28 +333,28 @@ private fun PricingSection(form: Form, onIntent: (BundleEditorIntent) -> Unit, m
 
         AnimatedVisibility(
             visible = form.input.useLumpSumTotal,
-            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()
+            enter = CmMotion.ExpandVertical,
+            exit = CmMotion.CollapseVertical
         ) {
             FormTextField(
                 value = form.input.totalPrice,
                 onValueChange = {
-                    onIntent(BundleEditorIntent.FieldChanged(BundleField.TOTAL_PRICE, digitsOnly(it)))
+                    onIntent(BundleEditorIntent.FieldChanged(BundleField.TOTAL_PRICE, it.digitsOnly()))
                 },
                 onFocusLost = { onIntent(BundleEditorIntent.FieldBlurred(BundleField.TOTAL_PRICE)) },
                 label = stringResource(Res.string.bundle_editor_total_price),
                 error = form.errors[BundleField.TOTAL_PRICE]?.message(BundleField.TOTAL_PRICE),
                 suffix = currency.symbol,
                 enabled = !form.isBusy,
-                keyboardOptions = NumberKeyboard,
+                keyboardOptions = CmKeyboardOptions.Number,
                 modifier = Modifier.fillMaxWidth()
             )
         }
 
         AnimatedVisibility(
             visible = !form.input.useLumpSumTotal,
-            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()
+            enter = CmMotion.ExpandVertical,
+            exit = CmMotion.CollapseVertical
         ) {
             val calculated = form.calculatedItemizedTotal
             val formatted = calculated?.let { formatPrice(it, currency) } ?: stringResource(Res.string.not_specified)
@@ -474,7 +427,7 @@ private fun BundleItemCard(
                 FormTextField(
                     value = item.price,
                     onValueChange = {
-                        onIntent(BundleEditorIntent.ItemFieldChanged(item.key, BundleItemField.PRICE, digitsOnly(it)))
+                        onIntent(BundleEditorIntent.ItemFieldChanged(item.key, BundleItemField.PRICE, it.digitsOnly()))
                     },
                     onFocusLost = { onIntent(BundleEditorIntent.ItemFieldBlurred(item.key, BundleItemField.PRICE)) },
                     label = stringResource(Res.string.service_editor_price),
@@ -482,7 +435,7 @@ private fun BundleItemCard(
                     error = errors[BundleItemField.PRICE]?.itemMessage(BundleItemField.PRICE),
                     suffix = formatSettings.currency.symbol,
                     enabled = !form.isBusy,
-                    keyboardOptions = NumberKeyboard,
+                    keyboardOptions = CmKeyboardOptions.Number,
                     modifier = Modifier.weight(1f)
                 )
                 FormTextField(
@@ -495,118 +448,28 @@ private fun BundleItemCard(
                     hint = stringResource(Res.string.hint_optional),
                     error = errors[BundleItemField.NOTE]?.itemMessage(BundleItemField.NOTE),
                     enabled = !form.isBusy,
-                    keyboardOptions = TextKeyboard,
+                    keyboardOptions = CmKeyboardOptions.Sentences,
                     modifier = Modifier.weight(1f)
                 )
             }
 
             if (nextDue?.rule != null) {
-                ItemNextDuePanel(
-                    item = item,
-                    nextDue = nextDue,
-                    bundleDate = form.input.date,
-                    errors = errors,
+                NextDuePanel(
+                    kmText = nextDue.kmText,
+                    date = nextDue.date,
+                    fallbackDate = form.input.date,
+                    expanded = nextDue.expanded,
+                    canReset = nextDue.kmTouched || nextDue.dateTouched,
+                    kmError = errors[BundleItemField.NEXT_DUE_KM]?.itemMessage(BundleItemField.NEXT_DUE_KM),
                     enabled = !form.isBusy,
-                    onIntent = onIntent
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ItemNextDuePanel(
-    item: ServiceBundleItemFormInput,
-    nextDue: BundleItemNextDueState,
-    bundleDate: Long,
-    errors: Map<BundleItemField, BundleFieldError>,
-    enabled: Boolean,
-    onIntent: (BundleEditorIntent) -> Unit
-) {
-    val spacing = LocalSpacing.current
-    val distanceUnit = LocalFormatSettings.current.distanceUnit
-    val locale = Locale.getDefault()
-    val zone = TimeZone.getDefault()
-    val numberFormat = remember(locale) { NumberFormat.getIntegerInstance(locale) }
-    val dateFormat = remember(locale, zone) { SimpleDateFormat("d MMM", locale).apply { timeZone = zone } }
-    val summary = listOfNotNull(
-        nextDue.kmText.toLongOrNull()?.let { stringResource(distanceUnit.mileageRes(), numberFormat.format(it)) },
-        nextDue.date?.let { dateFormat.format(Date(it)) }
-    ).joinToString(" / ")
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (nextDue.expanded) 90f else 0f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "BundleItemNextDueChevron"
-    )
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable(role = Role.Button) {
-                    onIntent(BundleEditorIntent.ItemNextDueExpanded(item.key, !nextDue.expanded))
-                }
-                .heightIn(min = 44.dp)
-                .padding(horizontal = spacing.sm)
-        ) {
-            Text(
-                text = stringResource(Res.string.service_editor_next_due_summary, summary),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f)
-            )
-            Icon(
-                painter = painterResource(Res.drawable.keyboard_arrow_right),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.graphicsLayer { rotationZ = chevronRotation }
-            )
-        }
-
-        AnimatedVisibility(
-            visible = nextDue.expanded,
-            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = spacing.sm),
-                verticalArrangement = Arrangement.spacedBy(spacing.sm)
-            ) {
-                FormTextField(
-                    value = nextDue.kmText,
-                    onValueChange = {
-                        onIntent(
-                            BundleEditorIntent.ItemFieldChanged(item.key, BundleItemField.NEXT_DUE_KM, digitsOnly(it))
-                        )
+                    onExpandedChange = { onIntent(BundleEditorIntent.ItemNextDueExpanded(item.key, it)) },
+                    onKmChange = {
+                        onIntent(BundleEditorIntent.ItemFieldChanged(item.key, BundleItemField.NEXT_DUE_KM, it))
                     },
-                    onFocusLost = {
-                        if (nextDue.expanded) {
-                            onIntent(BundleEditorIntent.ItemFieldBlurred(item.key, BundleItemField.NEXT_DUE_KM))
-                        }
-                    },
-                    label = stringResource(distanceUnit.nextDueLabelRes()),
-                    error = errors[BundleItemField.NEXT_DUE_KM]?.itemMessage(BundleItemField.NEXT_DUE_KM),
-                    suffix = stringResource(distanceUnit.unitRes()),
-                    enabled = enabled,
-                    keyboardOptions = NumberKeyboard,
-                    modifier = Modifier.fillMaxWidth()
+                    onKmBlur = { onIntent(BundleEditorIntent.ItemFieldBlurred(item.key, BundleItemField.NEXT_DUE_KM)) },
+                    onDatePicked = { onIntent(BundleEditorIntent.ItemNextDueDatePicked(item.key, it)) },
+                    onResetClick = { onIntent(BundleEditorIntent.ItemResetNextDueClicked(item.key)) }
                 )
-                DatePickerField(
-                    date = nextDue.date ?: bundleDate,
-                    enabled = enabled,
-                    label = stringResource(Res.string.service_editor_next_due_date),
-                    onDatePicked = { onIntent(BundleEditorIntent.ItemNextDueDatePicked(item.key, it)) }
-                )
-                TextButton(
-                    onClick = { onIntent(BundleEditorIntent.ItemResetNextDueClicked(item.key)) },
-                    enabled = enabled && (nextDue.kmTouched || nextDue.dateTouched)
-                ) {
-                    Text(stringResource(Res.string.service_editor_next_due_reset))
-                }
             }
         }
     }
@@ -620,7 +483,7 @@ private fun AttachmentsSection(
     onAddPdfClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    FormSection(
+    CmFormSection(
         title = stringResource(Res.string.attachments_section),
         modifier = modifier
     ) {
@@ -639,235 +502,6 @@ private fun AttachmentsSection(
 }
 
 @Composable
-private fun FormSection(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val spacing = LocalSpacing.current
-    Column(modifier = modifier) {
-        CmSectionHeader(title)
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainer
-        ) {
-            Column(
-                modifier = Modifier.padding(spacing.md),
-                verticalArrangement = Arrangement.spacedBy(spacing.sm),
-                content = content
-            )
-        }
-    }
-}
-
-@Composable
-private fun CategoryPicker(
-    selectedName: String,
-    categories: List<ServiceCategory>,
-    enabled: Boolean,
-    onSelect: (ServiceCategoryId) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var expanded by remember { mutableStateOf(false) }
-
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = enabled && it },
-        modifier = modifier
-    ) {
-        OutlinedTextField(
-            value = selectedName,
-            onValueChange = {},
-            readOnly = true,
-            singleLine = true,
-            enabled = enabled,
-            shape = MaterialTheme.shapes.medium,
-            label = { Text(stringResource(Res.string.service_editor_category)) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled)
-                .fillMaxWidth()
-        )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false }
-        ) {
-            categories.forEach { category ->
-                DropdownMenuItem(
-                    text = { Text(category.name) },
-                    onClick = {
-                        onSelect(category.id)
-                        expanded = false
-                    }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DatePickerField(date: Long, enabled: Boolean, label: String, onDatePicked: (Long) -> Unit) {
-    var showDatePicker by remember { mutableStateOf(false) }
-    val locale = Locale.getDefault()
-    val zone = TimeZone.getDefault()
-    val formattedDate = remember(date, locale, zone) {
-        DateFormat.getDateInstance(DateFormat.MEDIUM, locale).apply { timeZone = zone }.format(Date(date))
-    }
-
-    OutlinedTextField(
-        value = formattedDate,
-        onValueChange = {},
-        readOnly = true,
-        singleLine = true,
-        enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
-        label = { Text(label) },
-        trailingIcon = {
-            IconButton(onClick = { showDatePicker = true }, enabled = enabled) {
-                Icon(
-                    painter = painterResource(Res.drawable.calendar_month),
-                    contentDescription = label
-                )
-            }
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(enabled = enabled) { showDatePicker = true }
-    )
-
-    if (showDatePicker) {
-        CmDatePickerDialog(
-            initialDateMillis = date,
-            confirmLabel = stringResource(Res.string.confirm),
-            dismissLabel = stringResource(Res.string.cancel),
-            onConfirm = {
-                onDatePicked(it)
-                showDatePicker = false
-            },
-            onDismiss = { showDatePicker = false }
-        )
-    }
-}
-
-@Composable
-private fun ConfirmationDialog(
-    conflict: MileageConflict?,
-    onConfirmUpdate: () -> Unit,
-    onConfirmKeep: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    conflict?.let {
-        val numberFormat = remember { NumberFormat.getIntegerInstance() }
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text(stringResource(Res.string.mileage_conflict_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        Res.string.mileage_conflict_text,
-                        numberFormat.format(it.carMileage),
-                        numberFormat.format(it.recordMileage)
-                    )
-                )
-            },
-            confirmButton = {
-                Row {
-                    TextButton(onClick = onConfirmKeep) {
-                        Text(stringResource(Res.string.keep), color = MaterialTheme.colorScheme.error)
-                    }
-                    TextButton(onClick = onConfirmUpdate) {
-                        Text(stringResource(Res.string.update), color = MaterialTheme.colorScheme.error)
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(Res.string.cancel))
-                }
-            }
-        )
-    }
-}
-
-@Composable
-private fun LoadingContent(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        CircularProgressIndicator()
-    }
-}
-
-@Composable
-private fun NotFoundContent(onBackClick: () -> Unit, modifier: Modifier = Modifier) {
-    val spacing = LocalSpacing.current
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(spacing.xxl),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = stringResource(Res.string.bundle_editor_unavailable),
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(spacing.xs))
-        Text(
-            text = stringResource(Res.string.bundle_editor_unavailable_description),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(spacing.xl))
-        TextButton(onClick = onBackClick) {
-            Text(stringResource(Res.string.go_back))
-        }
-    }
-}
-
-@Composable
-private fun SaveBar(isDirty: Boolean, isBusy: Boolean, onClick: () -> Unit) {
-    val spacing = LocalSpacing.current
-    Surface(tonalElevation = 3.dp) {
-        Button(
-            onClick = onClick,
-            enabled = !isBusy && isDirty,
-            shapes = ButtonDefaults.shapes(),
-            contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight),
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(horizontal = spacing.md, vertical = spacing.sm)
-                .height(52.dp)
-        ) {
-            if (isBusy) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-            } else {
-                Text(stringResource(Res.string.save))
-            }
-        }
-    }
-}
-
-private val TextKeyboard = KeyboardOptions(
-    capitalization = KeyboardCapitalization.Sentences,
-    imeAction = ImeAction.Next
-)
-
-private val NumberKeyboard = KeyboardOptions(
-    keyboardType = KeyboardType.Number,
-    imeAction = ImeAction.Next
-)
-
-private val NoteKeyboard = KeyboardOptions(
-    capitalization = KeyboardCapitalization.Sentences,
-    imeAction = ImeAction.Default
-)
-
-private fun digitsOnly(value: String): String = value.filter(Char::isDigit)
-
-@Composable
 private fun BundleFieldError.message(field: BundleField): String = when (this) {
     Required -> stringResource(Res.string.error_required)
 
@@ -879,7 +513,7 @@ private fun BundleFieldError.message(field: BundleField): String = when (this) {
 
     is TooLong -> stringResource(Res.string.error_too_long, maxLength)
 
-    is MileageOutOfSequence -> toText()
+    is MileageOutOfSequence -> toUiMessage()
 
     NextDueBeforeRecord -> stringResource(Res.string.error_next_due_before_record)
 
@@ -898,27 +532,11 @@ private fun BundleFieldError.itemMessage(field: BundleItemField): String = when 
 
     is TooLong -> stringResource(Res.string.error_too_long, maxLength)
 
-    is MileageOutOfSequence -> toText()
+    is MileageOutOfSequence -> toUiMessage()
 
     NextDueBeforeRecord -> stringResource(Res.string.error_next_due_before_record)
 
     AtLeastOneItemRequired -> stringResource(Res.string.error_at_least_one_item)
-}
-
-@Composable
-private fun MileageOutOfSequence.toText(): String {
-    val distanceUnit = LocalFormatSettings.current.distanceUnit
-    val nf = remember { NumberFormat.getIntegerInstance() }
-    return when {
-        min != null && max != null ->
-            stringResource(distanceUnit.mileageBetweenErrorRes(), nf.format(min), nf.format(max))
-
-        min != null -> stringResource(distanceUnit.mileageMinErrorRes(), nf.format(min))
-
-        max != null -> stringResource(distanceUnit.mileageMaxErrorRes(), nf.format(max))
-
-        else -> stringResource(Res.string.error_mileage_invalid)
-    }
 }
 
 @Preview(name = "Create bundle", showBackground = true)

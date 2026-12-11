@@ -9,25 +9,25 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import org.jetbrains.compose.resources.getString
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import ru.haykor.carmanager.*
-import ru.haykor.carmanager.core.designsystem.CmSectionHeader
+import ru.haykor.carmanager.core.designsystem.CmDropdownField
+import ru.haykor.carmanager.core.designsystem.CmEditorTopAppBar
+import ru.haykor.carmanager.core.designsystem.CmEmptyState
+import ru.haykor.carmanager.core.designsystem.CmFormSection
+import ru.haykor.carmanager.core.designsystem.CmKeyboardOptions
+import ru.haykor.carmanager.core.designsystem.CmSaveBar
 import ru.haykor.carmanager.core.designsystem.FormTextField
 import ru.haykor.carmanager.core.designsystem.LocalSpacing
 import ru.haykor.carmanager.core.designsystem.UnsavedChangesDialog
+import ru.haykor.carmanager.core.designsystem.digitsOnly
 import ru.haykor.carmanager.core.domain.PlateCountry
 import ru.haykor.carmanager.core.domain.model.*
 import ru.haykor.carmanager.core.presentation.coroutines.ObserveAsEvents
@@ -72,32 +72,23 @@ internal fun CarEditorContent(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        if (isNew) {
-                            stringResource(Res.string.create_car_title)
-                        } else {
-                            stringResource(Res.string.edit_car_title)
-                        }
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = { onIntent(CarEditorIntent.BackClicked) }) {
-                        Icon(
-                            painter = painterResource(Res.drawable.chevron_left),
-                            contentDescription = stringResource(Res.string.go_back)
-                        )
+            CmEditorTopAppBar(
+                title = stringResource(
+                    if (isNew) {
+                        Res.string.create_car_title
+                    } else {
+                        Res.string.edit_car_title
                     }
-                },
+                ),
+                onBackClick = { onIntent(CarEditorIntent.BackClicked) },
                 scrollBehavior = scrollBehavior
             )
         },
         bottomBar = {
             if (state is CarEditorState.Form) {
-                SaveBar(
+                CmSaveBar(
                     isDirty = state.isDirty,
-                    isSaving = state.isSaving,
+                    isBusy = state.isSaving,
                     onClick = { onIntent(CarEditorIntent.SaveClicked) }
                 )
             }
@@ -108,8 +99,11 @@ internal fun CarEditorContent(
             // Room answers in milliseconds, a spinner would only flicker
             CarEditorState.Loading -> Unit
 
-            CarEditorState.NotFound -> CarEditorNotFound(
-                onBackClick = { onIntent(CarEditorIntent.BackClicked) },
+            CarEditorState.NotFound -> CmEmptyState(
+                title = stringResource(Res.string.car_not_found),
+                description = stringResource(Res.string.car_not_found_description),
+                actionLabel = stringResource(Res.string.go_back),
+                onAction = { onIntent(CarEditorIntent.BackClicked) },
                 modifier = Modifier.padding(padding)
             )
 
@@ -146,9 +140,9 @@ private fun CarEditorForm(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = spacing.md, vertical = spacing.xs)
     ) {
-        FormSection(stringResource(Res.string.car_editor_section_car)) {
-            CarField(CarField.BRAND, input.brand, form, onIntent, keyboardOptions = TextKeyboard)
-            CarField(CarField.MODEL, input.model, form, onIntent, keyboardOptions = TextKeyboard)
+        CmFormSection(stringResource(Res.string.car_editor_section_car)) {
+            CarField(CarField.BRAND, input.brand, form, onIntent, keyboardOptions = CmKeyboardOptions.Words)
+            CarField(CarField.MODEL, input.model, form, onIntent, keyboardOptions = CmKeyboardOptions.Words)
 
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 CarField(
@@ -156,8 +150,8 @@ private fun CarEditorForm(
                     value = input.year,
                     form = form,
                     onIntent = onIntent,
-                    inputFilter = ::digitsOnly,
-                    keyboardOptions = NumberKeyboard,
+                    inputFilter = String::digitsOnly,
+                    keyboardOptions = CmKeyboardOptions.Number,
                     modifier = Modifier.weight(1f)
                 )
                 CarField(
@@ -166,15 +160,15 @@ private fun CarEditorForm(
                     form = form,
                     onIntent = onIntent,
                     suffix = stringResource(distanceUnit.unitRes()),
-                    inputFilter = ::digitsOnly,
-                    keyboardOptions = NumberKeyboard,
+                    inputFilter = String::digitsOnly,
+                    keyboardOptions = CmKeyboardOptions.Number,
                     modifier = Modifier.weight(1.4f)
                 )
             }
         }
 
         Spacer(Modifier.height(spacing.xs))
-        FormSection(stringResource(Res.string.car_editor_section_registration)) {
+        CmFormSection(stringResource(Res.string.car_editor_section_registration)) {
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 PlateCountryPicker(
                     selected = input.plateCountry,
@@ -189,7 +183,7 @@ private fun CarEditorForm(
                     onIntent = onIntent,
                     hint = stringResource(Res.string.hint_optional),
                     placeholder = input.plateCountry.example,
-                    keyboardOptions = CodeKeyboard,
+                    keyboardOptions = CmKeyboardOptions.Code,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -200,12 +194,12 @@ private fun CarEditorForm(
                 form = form,
                 onIntent = onIntent,
                 hint = stringResource(Res.string.hint_vin),
-                keyboardOptions = CodeKeyboard
+                keyboardOptions = CmKeyboardOptions.Code
             )
         }
 
         Spacer(Modifier.height(spacing.xs))
-        FormSection(stringResource(Res.string.car_editor_section_note)) {
+        CmFormSection(stringResource(Res.string.car_editor_section_note)) {
             CarField(
                 field = CarField.NOTE,
                 value = input.note,
@@ -215,29 +209,11 @@ private fun CarEditorForm(
                 minLines = 1,
                 maxLines = 6,
                 hint = stringResource(Res.string.hint_optional),
-                keyboardOptions = NoteKeyboard
+                keyboardOptions = CmKeyboardOptions.Note
             )
         }
 
         Spacer(Modifier.height(spacing.md))
-    }
-}
-
-@Composable
-private fun FormSection(title: String, content: @Composable ColumnScope.() -> Unit) {
-    val spacing = LocalSpacing.current
-    Column {
-        CmSectionHeader(title)
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainer
-        ) {
-            Column(
-                modifier = Modifier.padding(spacing.md),
-                verticalArrangement = Arrangement.spacedBy(spacing.sm),
-                content = content
-            )
-        }
     }
 }
 
@@ -256,7 +232,7 @@ private fun CarField(
     placeholder: String? = null,
     suffix: String? = null,
     inputFilter: (String) -> String = { it },
-    keyboardOptions: KeyboardOptions = TextKeyboard,
+    keyboardOptions: KeyboardOptions = CmKeyboardOptions.Words,
     keyboardActions: KeyboardActions = KeyboardActions.Default
 ) {
     FormTextField(
@@ -285,124 +261,19 @@ private fun PlateCountryPicker(
     enabled: Boolean,
     modifier: Modifier = Modifier
 ) {
-    var expanded by remember { mutableStateOf(false) }
-
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = enabled && it },
+    CmDropdownField(
+        selectedText = "${selected.flag} ${selected.name}",
+        options = PlateCountry.entries,
+        label = stringResource(Res.string.car_editor_country),
+        onSelect = onSelect,
+        optionLabel = { it.displayName() },
+        optionLeadingIcon = { Text(it.flag) },
+        enabled = enabled,
         modifier = modifier
-    ) {
-        OutlinedTextField(
-            value = "${selected.flag} ${selected.name}",
-            onValueChange = {},
-            readOnly = true,
-            singleLine = true,
-            enabled = enabled,
-            shape = MaterialTheme.shapes.medium,
-            label = { Text(stringResource(Res.string.car_editor_country)) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled)
-        )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false }
-        ) {
-            PlateCountry.entries.forEach { country ->
-                DropdownMenuItem(
-                    text = { Text(country.displayName()) },
-                    leadingIcon = { Text(country.flag) },
-                    onClick = {
-                        onSelect(country)
-                        expanded = false
-                    }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SaveBar(isDirty: Boolean, isSaving: Boolean, onClick: () -> Unit) {
-    val spacing = LocalSpacing.current
-    Surface(tonalElevation = 3.dp) {
-        Button(
-            onClick = onClick,
-            enabled = !isSaving && isDirty,
-            shapes = ButtonDefaults.shapes(),
-            contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight),
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(horizontal = spacing.md, vertical = spacing.sm)
-                .height(52.dp)
-        ) {
-            if (isSaving) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp,
-                    color = LocalContentColor.current
-                )
-            } else {
-                Text(stringResource(Res.string.save))
-            }
-        }
-    }
-}
-
-@Composable
-private fun CarEditorNotFound(onBackClick: () -> Unit, modifier: Modifier = Modifier) {
-    val spacing = LocalSpacing.current
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(spacing.xxl),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = stringResource(Res.string.car_not_found),
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(spacing.xs))
-        Text(
-            text = stringResource(Res.string.car_not_found_description),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(spacing.xl))
-        OutlinedButton(onClick = onBackClick) {
-            Text(stringResource(Res.string.go_back))
-        }
-    }
+    )
 }
 
 // region Field presentation
-
-private val TextKeyboard = KeyboardOptions(
-    capitalization = KeyboardCapitalization.Words,
-    imeAction = ImeAction.Next
-)
-
-private val NumberKeyboard = KeyboardOptions(
-    keyboardType = KeyboardType.Number,
-    imeAction = ImeAction.Next
-)
-
-private val CodeKeyboard = KeyboardOptions(
-    capitalization = KeyboardCapitalization.Characters,
-    autoCorrectEnabled = false,
-    imeAction = ImeAction.Next
-)
-
-private val NoteKeyboard = KeyboardOptions(
-    capitalization = KeyboardCapitalization.Sentences,
-    imeAction = ImeAction.Default // Enter inserts a newline
-)
-
-private fun digitsOnly(value: String): String = value.filter(Char::isDigit)
 
 @Composable
 private fun CarField.label(): String = stringResource(

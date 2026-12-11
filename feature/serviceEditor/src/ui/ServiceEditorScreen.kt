@@ -1,68 +1,53 @@
 package ru.haykor.carmanager.feature.serviceEditor.ui
 
 import android.content.res.Configuration
-import android.util.Log
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
-import io.github.vinceglb.filekit.path
 import org.jetbrains.compose.resources.getString
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import ru.haykor.carmanager.*
-import ru.haykor.carmanager.core.designsystem.CmDatePickerDialog
-import ru.haykor.carmanager.core.designsystem.CmSectionHeader
+import ru.haykor.carmanager.core.designsystem.CmCenteredLoading
+import ru.haykor.carmanager.core.designsystem.CmDatePickerField
+import ru.haykor.carmanager.core.designsystem.CmEditorTopAppBar
+import ru.haykor.carmanager.core.designsystem.CmEmptyState
+import ru.haykor.carmanager.core.designsystem.CmFormSection
+import ru.haykor.carmanager.core.designsystem.CmKeyboardOptions
+import ru.haykor.carmanager.core.designsystem.CmSaveBar
 import ru.haykor.carmanager.core.designsystem.FormTextField
 import ru.haykor.carmanager.core.designsystem.LocalSpacing
 import ru.haykor.carmanager.core.designsystem.UnsavedChangesDialog
-import ru.haykor.carmanager.core.designsystem.cmSegmentedShape
+import ru.haykor.carmanager.core.designsystem.digitsOnly
 import ru.haykor.carmanager.core.domain.CarId
 import ru.haykor.carmanager.core.domain.ServiceCategoryId
 import ru.haykor.carmanager.core.domain.ServiceRecordId
 import ru.haykor.carmanager.core.domain.model.*
 import ru.haykor.carmanager.core.presentation.coroutines.ObserveAsEvents
 import ru.haykor.carmanager.core.ui.AttachmentStrip
-import ru.haykor.carmanager.core.ui.CarCard
+import ru.haykor.carmanager.core.ui.CarContextSection
+import ru.haykor.carmanager.core.ui.CategoryPicker
 import ru.haykor.carmanager.core.ui.LocalFormatSettings
+import ru.haykor.carmanager.core.ui.MileageConflictDialog
+import ru.haykor.carmanager.core.ui.NextDuePanel
 import ru.haykor.carmanager.core.ui.invalidMileageErrorRes
-import ru.haykor.carmanager.core.ui.mileageBetweenErrorRes
-import ru.haykor.carmanager.core.ui.mileageMaxErrorRes
-import ru.haykor.carmanager.core.ui.mileageMinErrorRes
-import ru.haykor.carmanager.core.ui.mileageRes
 import ru.haykor.carmanager.core.ui.nextDueLabelRes
+import ru.haykor.carmanager.core.ui.rememberAttachmentPickers
 import ru.haykor.carmanager.core.ui.sharedBounds
 import ru.haykor.carmanager.core.ui.theme.AppTheme
+import ru.haykor.carmanager.core.ui.toUiMessage
 import ru.haykor.carmanager.core.ui.toUiText
 import ru.haykor.carmanager.core.ui.unitRes
 import ru.haykor.carmanager.feature.serviceEditor.component.*
 import ru.haykor.carmanager.feature.serviceEditor.component.ServiceEditorState.Form
-import java.text.DateFormat
-import java.text.NumberFormat
-import java.text.SimpleDateFormat
-import java.util.*
 
 // region composables
 
@@ -116,42 +101,26 @@ internal fun ServiceEditorContent(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        stringResource(
-                            if (isNew) {
-                                Res.string.create_service_record_title
-                            } else {
-                                Res.string.edit_service_record_title
-                            }
-                        )
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = { onIntent(ServiceEditorIntent.BackClicked) }) {
-                        Icon(
-                            painter = painterResource(Res.drawable.chevron_left),
-                            contentDescription = stringResource(Res.string.go_back)
-                        )
+            CmEditorTopAppBar(
+                title = stringResource(
+                    if (isNew) {
+                        Res.string.create_service_record_title
+                    } else {
+                        Res.string.edit_service_record_title
                     }
-                },
-                actions = {
-                    if (editorMode is EditorMode.Edit) {
-                        IconButton(onClick = { onIntent(ServiceEditorIntent.DeleteClicked) }) {
-                            Icon(
-                                painter = painterResource(Res.drawable.delete),
-                                contentDescription = null
-                            )
-                        }
-                    }
+                ),
+                onBackClick = { onIntent(ServiceEditorIntent.BackClicked) },
+                onDeleteClick = if (editorMode is EditorMode.Edit) {
+                    { onIntent(ServiceEditorIntent.DeleteClicked) }
+                } else {
+                    null
                 },
                 scrollBehavior = scrollBehavior
             )
         },
         bottomBar = {
             if (state is Form) {
-                SaveBar(
+                CmSaveBar(
                     isDirty = state.isDirty,
                     isBusy = state.isBusy,
                     onClick = { onIntent(ServiceEditorIntent.SaveClicked) }
@@ -163,10 +132,14 @@ internal fun ServiceEditorContent(
             .nestedScroll(scrollBehavior.nestedScrollConnection)
     ) { padding ->
         when (state) {
-            ServiceEditorState.Loading -> LoadingContent(Modifier.padding(padding))
+            ServiceEditorState.Loading -> CmCenteredLoading(Modifier.padding(padding))
 
-            ServiceEditorState.NotFound -> NotFoundContent(
-                onBackClick = { onIntent(ServiceEditorIntent.BackClicked) },
+            ServiceEditorState.NotFound -> CmEmptyState(
+                title = stringResource(Res.string.service_editor_unavailable),
+                description = stringResource(Res.string.service_editor_unavailable_description),
+                actionLabel = stringResource(Res.string.go_back),
+                onAction = { onIntent(ServiceEditorIntent.BackClicked) },
+                useTextAction = true,
                 modifier = Modifier.padding(padding)
             )
 
@@ -185,12 +158,15 @@ private fun ServiceEditorForm(form: Form, onIntent: (ServiceEditorIntent) -> Uni
     val formatSettings = LocalFormatSettings.current
     val input = form.input
 
-    ConfirmationDialog(
-        conflict = form.mileageConflict,
-        onConfirmUpdate = { onIntent(ServiceEditorIntent.UpdateCarMileageClicked) },
-        onConfirmKeep = { onIntent(ServiceEditorIntent.KeepCarMileageClicked) },
-        onDismiss = { onIntent(ServiceEditorIntent.DismissSaveClicked) }
-    )
+    form.mileageConflict?.let { conflict ->
+        MileageConflictDialog(
+            carMileage = conflict.carMileage,
+            recordMileage = conflict.recordMileage,
+            onConfirmUpdate = { onIntent(ServiceEditorIntent.UpdateCarMileageClicked) },
+            onConfirmKeep = { onIntent(ServiceEditorIntent.KeepCarMileageClicked) },
+            onDismiss = { onIntent(ServiceEditorIntent.DismissSaveClicked) }
+        )
+    }
 
     if (form.isExitDialogVisible) {
         UnsavedChangesDialog(
@@ -206,17 +182,10 @@ private fun ServiceEditorForm(form: Form, onIntent: (ServiceEditorIntent) -> Uni
             .verticalScroll(rememberScrollState())
             .padding(horizontal = spacing.md, vertical = spacing.xs)
     ) {
-        Column {
-            CmSectionHeader(stringResource(Res.string.service_editor_section_car))
-            CarCard(
-                car = form.car,
-                onClick = {},
-                shapes = cmSegmentedShape(0, 1)
-            )
-        }
+        CarContextSection(form.car)
 
         Spacer(Modifier.height(spacing.xs))
-        FormSection(stringResource(Res.string.service_editor_section_record)) {
+        CmFormSection(stringResource(Res.string.service_editor_section_record)) {
             CategoryPicker(
                 selectedName = form.categories.first { it.id == input.categoryId }.name,
                 categories = form.categories,
@@ -225,7 +194,7 @@ private fun ServiceEditorForm(form: Form, onIntent: (ServiceEditorIntent) -> Uni
                 modifier = Modifier.fillMaxWidth()
             )
 
-            DatePickerField(
+            CmDatePickerField(
                 date = input.date,
                 enabled = !form.isBusy,
                 label = stringResource(Res.string.service_editor_date),
@@ -239,8 +208,8 @@ private fun ServiceEditorForm(form: Form, onIntent: (ServiceEditorIntent) -> Uni
                     form = form,
                     onIntent = onIntent,
                     suffix = stringResource(formatSettings.distanceUnit.unitRes()),
-                    inputFilter = ::digitsOnly,
-                    keyboardOptions = NumberKeyboard,
+                    inputFilter = String::digitsOnly,
+                    keyboardOptions = CmKeyboardOptions.Number,
                     modifier = Modifier.weight(1f)
                 )
                 ServiceField(
@@ -250,8 +219,8 @@ private fun ServiceEditorForm(form: Form, onIntent: (ServiceEditorIntent) -> Uni
                     onIntent = onIntent,
                     hint = stringResource(Res.string.hint_optional),
                     suffix = formatSettings.currency.symbol,
-                    inputFilter = ::digitsOnly,
-                    keyboardOptions = NumberKeyboard,
+                    inputFilter = String::digitsOnly,
+                    keyboardOptions = CmKeyboardOptions.Number,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -264,7 +233,7 @@ private fun ServiceEditorForm(form: Form, onIntent: (ServiceEditorIntent) -> Uni
         NextDueSection(form = form, onIntent = onIntent)
 
         Spacer(Modifier.height(spacing.xs))
-        FormSection(stringResource(Res.string.service_editor_section_note)) {
+        CmFormSection(stringResource(Res.string.service_editor_section_note)) {
             ServiceField(
                 field = RecordField.NOTE,
                 value = input.note,
@@ -274,7 +243,7 @@ private fun ServiceEditorForm(form: Form, onIntent: (ServiceEditorIntent) -> Uni
                 minLines = 1,
                 maxLines = 6,
                 hint = stringResource(Res.string.hint_optional),
-                keyboardOptions = NoteKeyboard
+                keyboardOptions = CmKeyboardOptions.Note
             )
         }
 
@@ -284,131 +253,45 @@ private fun ServiceEditorForm(form: Form, onIntent: (ServiceEditorIntent) -> Uni
 
 @Composable
 private fun NextDueSection(form: Form, onIntent: (ServiceEditorIntent) -> Unit, modifier: Modifier = Modifier) {
-    val spacing = LocalSpacing.current
-    val distanceUnit = LocalFormatSettings.current.distanceUnit
     val nextDue = form.nextDue
-    val rule = nextDue.rule
 
-    Column(modifier) {
-        CmSectionHeader(stringResource(Res.string.service_editor_section_next_due))
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainer
-        ) {
-            Column(modifier = Modifier.padding(spacing.md)) {
-                if (rule == null) {
-                    Text(
-                        text = stringResource(Res.string.service_editor_next_due_no_rule),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    return@Column
-                }
-
-                val locale = Locale.getDefault()
-                val zone = TimeZone.getDefault()
-                val numberFormat = remember(locale) { NumberFormat.getIntegerInstance(locale) }
-                val dateFormat = remember(locale, zone) { SimpleDateFormat("d MMM", locale).apply { timeZone = zone } }
-                val summary = listOfNotNull(
-                    nextDue.kmText.toLongOrNull()
-                        ?.let { stringResource(distanceUnit.mileageRes(), numberFormat.format(it)) },
-                    nextDue.date?.let { dateFormat.format(Date(it)) }
-                ).joinToString(" / ")
-                val chevronRotation by animateFloatAsState(
-                    targetValue = if (nextDue.expanded) 90f else 0f,
-                    animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-                    label = "Next time chevron"
-                )
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.medium)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .clickable(role = Role.Button) {
-                            onIntent(ServiceEditorIntent.NextDueExpanded(!nextDue.expanded))
-                        }
-                        .heightIn(min = 48.dp)
-                        .padding(horizontal = spacing.sm)
-                ) {
-                    Text(
-                        text = stringResource(Res.string.service_editor_next_due_summary, summary),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Icon(
-                        painter = painterResource(Res.drawable.keyboard_arrow_right),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.graphicsLayer { rotationZ = chevronRotation }
-                    )
-                }
-
-                AnimatedVisibility(
-                    visible = nextDue.expanded,
-                    modifier = Modifier.fillMaxWidth(),
-                    enter = expandVertically(expandFrom = Alignment.Top),
-                    exit = shrinkVertically(shrinkTowards = Alignment.Top)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(top = spacing.sm),
-                        verticalArrangement = Arrangement.spacedBy(spacing.sm)
-                    ) {
-                        FormTextField(
-                            value = nextDue.kmText,
-                            onValueChange = {
-                                onIntent(ServiceEditorIntent.FieldChanged(RecordField.NEXT_DUE_KM, digitsOnly(it)))
-                            },
-                            onFocusLost = {
-                                if (nextDue.expanded) {
-                                    onIntent(ServiceEditorIntent.FieldBlurred(RecordField.NEXT_DUE_KM))
-                                }
-                            },
-                            label = stringResource(distanceUnit.nextDueLabelRes()),
-                            error = form.errors[RecordField.NEXT_DUE_KM]
-                                ?.message(RecordField.NEXT_DUE_KM),
-                            suffix = stringResource(distanceUnit.unitRes()),
-                            enabled = !form.isBusy,
-                            keyboardOptions = NumberKeyboard,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        DatePickerField(
-                            date = nextDue.date ?: form.input.date,
-                            enabled = !form.isBusy,
-                            label = stringResource(Res.string.service_editor_next_due_date),
-                            onDatePicked = { onIntent(ServiceEditorIntent.NextDueDatePicked(it)) }
-                        )
-                        TextButton(
-                            onClick = { onIntent(ServiceEditorIntent.ResetNextDueClicked) },
-                            enabled = !form.isBusy && (nextDue.kmTouched || nextDue.dateTouched)
-                        ) {
-                            Text(stringResource(Res.string.service_editor_next_due_reset))
-                        }
-                    }
-                }
-            }
+    CmFormSection(
+        title = stringResource(Res.string.service_editor_section_next_due),
+        modifier = modifier
+    ) {
+        if (nextDue.rule == null) {
+            Text(
+                text = stringResource(Res.string.service_editor_next_due_no_rule),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            return@CmFormSection
         }
+
+        NextDuePanel(
+            kmText = nextDue.kmText,
+            date = nextDue.date,
+            fallbackDate = form.input.date,
+            expanded = nextDue.expanded,
+            canReset = nextDue.kmTouched || nextDue.dateTouched,
+            kmError = form.errors[RecordField.NEXT_DUE_KM]?.message(RecordField.NEXT_DUE_KM),
+            enabled = !form.isBusy,
+            onExpandedChange = { onIntent(ServiceEditorIntent.NextDueExpanded(it)) },
+            onKmChange = { onIntent(ServiceEditorIntent.FieldChanged(RecordField.NEXT_DUE_KM, it)) },
+            onKmBlur = { onIntent(ServiceEditorIntent.FieldBlurred(RecordField.NEXT_DUE_KM)) },
+            onDatePicked = { onIntent(ServiceEditorIntent.NextDueDatePicked(it)) },
+            onResetClick = { onIntent(ServiceEditorIntent.ResetNextDueClicked) }
+        )
     }
 }
 
 @Composable
 private fun AttachmentsSection(form: Form, onIntent: (ServiceEditorIntent) -> Unit) {
-    val imageLauncher = rememberFilePickerLauncher(
-        type = FileKitType.Image,
-        onError = { failure -> Log.d("AttachmentsSection", "Image picker failed: ${failure.message}") }
-    ) { image ->
-        onIntent(ServiceEditorIntent.AttachmentPicked(image?.path, AttachmentKind.IMAGE))
+    val pickers = rememberAttachmentPickers { path, kind ->
+        onIntent(ServiceEditorIntent.AttachmentPicked(path, kind))
     }
 
-    val pdfLauncher = rememberFilePickerLauncher(
-        type = FileKitType.File(extensions = listOf("pdf")),
-        onError = { failure -> Log.d("AttachmentsSection", "PDF picker failed: ${failure.message}") }
-    ) { pdf ->
-        onIntent(ServiceEditorIntent.AttachmentPicked(pdf?.path, AttachmentKind.PDF))
-    }
-
-    FormSection(stringResource(Res.string.attachments_section)) {
+    CmFormSection(stringResource(Res.string.attachments_section)) {
         AttachmentStrip(
             attachments = form.input.attachments,
             isImporting = form.isImporting,
@@ -417,76 +300,9 @@ private fun AttachmentsSection(form: Form, onIntent: (ServiceEditorIntent) -> Un
             allowedKinds = form.allowedAttachmentKinds,
             onAttachmentClick = { onIntent(ServiceEditorIntent.AttachmentClicked(it)) },
             onRemoveClick = { onIntent(ServiceEditorIntent.AttachmentRemoved(it)) },
-            onAddImageClick = { imageLauncher.launch() },
-            onAddPdfClick = { pdfLauncher.launch() }
+            onAddImageClick = pickers.launchImage,
+            onAddPdfClick = pickers.launchPdf
         )
-    }
-}
-
-@Composable
-private fun ConfirmationDialog(
-    conflict: MileageConflict?,
-    onConfirmUpdate: () -> Unit,
-    onConfirmKeep: () -> Unit,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    conflict?.let { conflict ->
-        val numberFormat = remember { NumberFormat.getIntegerInstance() }
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = {
-                Text(stringResource(Res.string.mileage_conflict_title))
-            },
-            text = {
-                Text(
-                    stringResource(
-                        Res.string.mileage_conflict_text,
-                        numberFormat.format(conflict.carMileage),
-                        numberFormat.format(conflict.recordMileage)
-                    )
-                )
-            },
-            confirmButton = {
-                Row {
-                    TextButton(
-                        onClick = onConfirmKeep
-                    ) {
-                        Text(stringResource(Res.string.keep), color = MaterialTheme.colorScheme.error)
-                    }
-                    TextButton(
-                        onClick = onConfirmUpdate
-                    ) {
-                        Text(stringResource(Res.string.update), color = MaterialTheme.colorScheme.error)
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(Res.string.cancel))
-                }
-            },
-            modifier = modifier
-
-        )
-    }
-}
-
-@Composable
-private fun FormSection(title: String, content: @Composable ColumnScope.() -> Unit) {
-    val spacing = LocalSpacing.current
-    Column {
-        CmSectionHeader(title)
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainer
-        ) {
-            Column(
-                modifier = Modifier.padding(spacing.md),
-                verticalArrangement = Arrangement.spacedBy(spacing.sm),
-                content = content
-            )
-        }
     }
 }
 
@@ -503,7 +319,7 @@ private fun ServiceField(
     hint: String? = null,
     suffix: String? = null,
     inputFilter: (String) -> String = { it },
-    keyboardOptions: KeyboardOptions = TextKeyboard
+    keyboardOptions: KeyboardOptions = CmKeyboardOptions.Sentences
 ) {
     FormTextField(
         value = value,
@@ -522,180 +338,9 @@ private fun ServiceField(
     )
 }
 
-@Composable
-private fun CategoryPicker(
-    selectedName: String,
-    categories: List<ServiceCategory>,
-    enabled: Boolean,
-    onSelect: (ServiceCategoryId) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var expanded by remember { mutableStateOf(false) }
-
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = enabled && it },
-        modifier = modifier
-    ) {
-        OutlinedTextField(
-            value = selectedName,
-            onValueChange = {},
-            readOnly = true,
-            singleLine = true,
-            enabled = enabled,
-            shape = MaterialTheme.shapes.medium,
-            label = { Text(stringResource(Res.string.service_editor_category)) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled)
-                .fillMaxWidth()
-        )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false }
-        ) {
-            categories.forEach { category ->
-                DropdownMenuItem(
-                    text = { Text(category.name) },
-                    onClick = {
-                        onSelect(category.id)
-                        expanded = false
-                    }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DatePickerField(date: Long, enabled: Boolean, label: String, onDatePicked: (Long) -> Unit) {
-    var showDatePicker by remember { mutableStateOf(false) }
-    val locale = Locale.getDefault()
-    val zone = TimeZone.getDefault()
-    val formattedDate = remember(date, locale, zone) {
-        DateFormat.getDateInstance(DateFormat.MEDIUM, locale).apply { timeZone = zone }.format(Date(date))
-    }
-
-    OutlinedTextField(
-        value = formattedDate,
-        onValueChange = {},
-        readOnly = true,
-        singleLine = true,
-        enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
-        label = { Text(label) },
-        trailingIcon = {
-            IconButton(onClick = { showDatePicker = true }, enabled = enabled) {
-                Icon(
-                    painter = painterResource(Res.drawable.calendar_month),
-                    contentDescription = label
-                )
-            }
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(enabled = enabled) { showDatePicker = true }
-    )
-
-    if (showDatePicker) {
-        CmDatePickerDialog(
-            initialDateMillis = date,
-            confirmLabel = stringResource(Res.string.confirm),
-            dismissLabel = stringResource(Res.string.cancel),
-            onConfirm = {
-                onDatePicked(it)
-                showDatePicker = false
-            },
-            onDismiss = { showDatePicker = false }
-        )
-    }
-}
-
-@Composable
-private fun LoadingContent(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        CircularProgressIndicator()
-    }
-}
-
-@Composable
-private fun NotFoundContent(onBackClick: () -> Unit, modifier: Modifier = Modifier) {
-    val spacing = LocalSpacing.current
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(spacing.xxl),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = stringResource(Res.string.service_editor_unavailable),
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(spacing.xs))
-        Text(
-            text = stringResource(Res.string.service_editor_unavailable_description),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(spacing.xl))
-        TextButton(onClick = onBackClick) {
-            Text(stringResource(Res.string.go_back))
-        }
-    }
-}
-
-@Composable
-private fun SaveBar(isDirty: Boolean, isBusy: Boolean, onClick: () -> Unit) {
-    val spacing = LocalSpacing.current
-    Surface(tonalElevation = 3.dp) {
-        Button(
-            onClick = onClick,
-            enabled = !isBusy && isDirty,
-            shapes = ButtonDefaults.shapes(),
-            contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight),
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(horizontal = spacing.md, vertical = spacing.sm)
-                .height(52.dp)
-        ) {
-            if (isBusy) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-            } else {
-                Text(stringResource(Res.string.save))
-            }
-        }
-    }
-}
-
 // endregion
 
 // region utils
-
-private val TextKeyboard = KeyboardOptions(
-    capitalization = KeyboardCapitalization.Sentences,
-    imeAction = ImeAction.Next
-)
-
-private val NumberKeyboard = KeyboardOptions(
-    keyboardType = KeyboardType.Number,
-    imeAction = ImeAction.Next
-)
-
-private val NoteKeyboard = KeyboardOptions(
-    capitalization = KeyboardCapitalization.Sentences,
-    imeAction = ImeAction.Default
-)
-
-private fun digitsOnly(value: String): String = value.filter(Char::isDigit)
 
 @Composable
 private fun RecordField.label(): String = stringResource(
@@ -722,25 +367,9 @@ private fun RecordFieldError.message(field: RecordField): String = when (this) {
 
     is TooLong -> stringResource(Res.string.error_too_long, maxLength)
 
-    is MileageOutOfSequence -> toText()
+    is MileageOutOfSequence -> toUiMessage()
 
     NextDueBeforeRecord -> stringResource(Res.string.error_next_due_before_record)
-}
-
-@Composable
-private fun MileageOutOfSequence.toText(): String {
-    val distanceUnit = LocalFormatSettings.current.distanceUnit
-    val nf = remember { NumberFormat.getIntegerInstance() }
-    return when {
-        min != null && max != null ->
-            stringResource(distanceUnit.mileageBetweenErrorRes(), nf.format(min), nf.format(max))
-
-        min != null -> stringResource(distanceUnit.mileageMinErrorRes(), nf.format(min))
-
-        max != null -> stringResource(distanceUnit.mileageMaxErrorRes(), nf.format(max))
-
-        else -> stringResource(Res.string.error_mileage_invalid)
-    }
 }
 
 // endregion
